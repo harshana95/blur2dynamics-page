@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blur2Dynamics</title>
+<meta name="description" content="Blur2Dynamics turns one motion-blurred photo into a short sharp video. Arrows drawn on objects choose which way each one moved.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>
+/* ------------------------------------------------------------------ site configuration: the only block to edit for release
+   authors: [{name, url, aff}] (aff = index into affiliations, from 1); empty = "Anonymous authors".
+   links: a URL, or "" to show the button as "coming soon". Nothing here is invented: fill in real URLs when they exist. */
+window.B2D_CONFIG = {
+  venue: "Under review",
+  authors: [],
+  affiliations: [],
+  links: {
+    paper: "",
+    supplement: "",
+    arxiv: "",
+    code: "",
+    weights: ""
+  },
+  bibtex: "@article{blur2dynamics,\n  title  = {Blur2Dynamics: Adapting Video Encoders to Infer Latent-Video Features from a Single Blurred Image},\n  author = {Anonymous},\n  note   = {Under review},\n  year   = {2026}\n}"
+};
+/* theme: follow the system unless the visitor chose one */
+try { var t = localStorage.getItem("b2d-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}
+</script>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="mark" href="#top">Blur2Dynamics</a>
+    <nav aria-label="Sections">
+      <a href="#problem">Problem</a>
+      <a href="#method">Method</a>
+      <a href="#features">Features</a>
+      <a href="#pca-view">PCA</a>
+      <a href="#results">No arrows</a>
+      <a href="#control">Arrows</a>
+      <a href="#try">Try it</a>
+      <a href="#limits">Limits</a>
+      <a href="#cite">Cite</a>
+    </nav>
+    <button class="theme" id="theme" type="button" aria-label="Switch between light and dark">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm0 1.5v11a5.5 5.5 0 0 1 0-11Z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ================================================================= hero: title, links, best examples -->
+<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow" id="venue"></p>
+    <h1><span class="smear">Blur</span><span class="two">2</span>Dynamics</h1>
+    <div class="hero-top">
+      <div>
+        <p class="subtitle">Adapting Video Encoders to Infer Latent-Video Features from a Single Blurred Image</p>
+        <p class="byline" id="byline"></p>
+      </div>
+      <div>
+        <p class="tldr">One motion-blurred photo in, a short sharp video out. <b>Draw an arrow</b> on an object to choose which way it moved.</p>
+      </div>
+    </div>
+    <div class="links" id="links"></div>
+
+    <div class="stage viewer-root" id="stage" tabindex="0" aria-label="Examples: a blurred photo and the video generated from it">
+      <div class="stage-panes">
+        <figure>
+          <div class="frame"><canvas data-s="in"></canvas><svg class="arrows" data-s="arrows" aria-hidden="true"></svg></div>
+        </figure>
+        <figure>
+          <div class="frame"><canvas data-s="out"></canvas></div>
+        </figure>
+      </div>
+      <div class="stage-foot">
+        <div>
+          <div class="cap"><span class="role">Input</span><span class="t">One blurred photo</span><span class="s" data-s="innote"></span></div>
+          <div class="ctl" style="margin-top:.6rem"><span class="ctl-label">Arrows</span><div class="chips" data-s="cmds"></div></div>
+        </div>
+        <div>
+          <div class="cap"><span class="role">Output</span><span class="t" data-s="outtitle">Our video</span><span class="s" data-s="outnote"></span></div>
+          <div class="ctl" style="margin-top:.6rem"><span class="ctl-label">Show</span><div class="chips" data-s="views"></div></div>
+        </div>
+      </div>
+      <div class="tl" data-s="tl"></div>
+      <div class="tl-ends"><span>shutter opens</span><span>shutter closes</span></div>
+      <div class="thumbs" data-s="thumbs"></div>
+    </div>
+    <p class="note">Every arrow choice above is a stored output of the paper's system for that exact command, not a live model. Arrows were drawn by people where the caption says so; the others are simulated from the true motion, as in the paper.</p>
+  </div>
+</section>
+
+<!-- ================================================================= the problem: toy exposure -->
+<section class="block" id="problem">
+  <div class="wrap">
+    <p class="eyebrow">The problem</p>
+    <h2>One photo, many videos</h2>
+    <div class="prose">
+      <p class="lead">A camera does not record a moment. While the shutter is open it adds up everything it sees, so anything that moves leaves a streak.</p>
+      <p>The streak keeps the path of the object and how far it went. It does not keep which end came first. Below is a small street scene. The photo on the left is computed in your browser as the average of 48 moments of the scene. Every video on the right adds up to that same photo.</p>
+    </div>
+
+    <div class="toy" id="toy">
+      <div class="toy-main">
+        <div>
+          <div class="toy-col-title"><span class="role">The photo</span><span class="mono muted">average of 48 moments, linear light</span></div>
+          <div class="toy-photo">
+            <canvas data-toy="photo" aria-label="A blurred photo of a street: a red car smeared along the road and a ball smeared down the sky"></canvas>
+            <svg data-toy="overlay" viewBox="0 0 480 270" preserveAspectRatio="none"></svg>
+            <span class="toy-hint" data-toy="hint">Drag along a streak to say which way it moved</span>
+            <span class="toy-shutterlab" data-toy="shutterlab"></span>
+          </div>
+          <div class="toy-dirs" data-toy="dirs"></div>
+          <div class="toy-controls">
+            <button class="btn" type="button" data-toy="shutter">Open the shutter</button>
+            <button class="btn" type="button" data-toy="clear" disabled>Clear arrows</button>
+          </div>
+        </div>
+        <div>
+          <div class="toy-col-title"><span class="role">Videos that give this photo</span><span class="mono muted">click one to watch its photo form</span></div>
+          <div class="toy-grid" data-toy="grid"></div>
+          <div class="toy-readout">
+            <div class="stat"><b data-toy="count">4</b><span>videos behind this one photo</span></div>
+            <div class="stat" data-ok="1"><b data-toy="diff">0</b><span>largest pixel difference between their photos (of 255)</span></div>
+            <div class="stat left"><b data-toy="left">4</b><span>still fit after your arrows</span></div>
+          </div>
+          <div class="toy-controls">
+            <div class="ctl"><span class="ctl-label">Moving objects</span>
+              <div class="chips">
+                <button class="chip" type="button" data-toy-movers="1" aria-pressed="false">1</button>
+                <button class="chip" type="button" data-toy-movers="2" aria-pressed="true">2</button>
+                <button class="chip" type="button" data-toy-movers="3" aria-pressed="false">3</button>
+              </div>
+            </div>
+            <label for="toy-expo">Exposure time <input id="toy-expo" data-toy="expo" type="range" min="15" max="100" value="80"></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="prose" style="margin-top:1.6rem">
+      <p>Each moving object can be played forwards or backwards without changing a single pixel of the photo, so <b>n</b> moving objects leave up to <b>2<sup>n</sup></b> candidate videos. A ball that falls and a ball that is thrown up to the same height are the same streak. A longer exposure makes the streak longer and the choice no easier.</p>
+      <p>Choosing the order is half of the task. The other half is restoring what the motion smeared (the car's windows, the seams of the ball) in every frame, consistently over time, from a single image.</p>
+      <p>This is why Blur2Dynamics accepts arrows. An arrow sets only the sign of one object's motion. The blur already supplies the path and the distance, so an arrow cannot contradict the photo.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================= method -->
+<section class="block" id="method">
+  <div class="wrap">
+    <p class="eyebrow">Method</p>
+    <h2>Infer the motion features first, then render</h2>
+    <div class="prose">
+      <p class="lead">Blur2Dynamics splits the inverse problem in two. An adapted video encoder predicts, from the blurred photo alone, the features a video encoder would extract from the sharp video. A video generator then renders the frames from the photo and those features.</p>
+    </div>
+    <div class="diagram">
+      <svg viewBox="0 0 1060 344" role="img" aria-label="Diagram: the blurred photo, repeated N times, and optional arrows enter the adapted V-JEPA encoder, which predicts features; the Wan 2.2 renderer turns the photo and the features into the sharp video. During training only, a frozen V-JEPA teacher extracts target features from the sharp video.">
+        <!-- training-only row -->
+        <rect class="dg-train" x="24" y="24" width="170" height="66" rx="10"/>
+        <text class="dg-t" x="109" y="52" text-anchor="middle">Sharp video</text>
+        <text class="dg-s" x="109" y="72" text-anchor="middle">training only</text>
+        <path class="dg-line dash" d="M194 57 H292"/><path class="dg-head dash" d="M300 57 l-11 -5 v10z"/>
+        <rect class="dg-train" x="300" y="24" width="200" height="66" rx="10"/>
+        <text class="dg-t" x="400" y="52" text-anchor="middle">Teacher encoder</text>
+        <text class="dg-s" x="400" y="72" text-anchor="middle">V-JEPA, frozen</text>
+        <path class="dg-line dash" d="M500 57 H584"/><path class="dg-head dash" d="M592 57 l-11 -5 v10z"/>
+        <rect class="dg-train" x="592" y="24" width="170" height="66" rx="33"/>
+        <text class="dg-t" x="677" y="52" text-anchor="middle">Target features</text>
+        <text class="dg-s" x="677" y="72" text-anchor="middle">of the sharp video</text>
+        <path class="dg-line dash" d="M677 90 V150"/>
+        <text class="dg-s" x="689" y="126">predicted to match</text>
+        <!-- inference row -->
+        <rect class="dg-box" x="24" y="158" width="170" height="66" rx="10"/>
+        <text class="dg-t" x="109" y="186" text-anchor="middle">Blurred photo</text>
+        <text class="dg-s" x="109" y="206" text-anchor="middle">repeated N times</text>
+        <path class="dg-line" d="M194 191 H292"/><path class="dg-head" d="M300 191 l-11 -5 v10z"/>
+        <rect class="dg-enc" x="300" y="158" width="200" height="66" rx="10"/>
+        <text class="dg-t" x="400" y="186" text-anchor="middle">Adapted encoder</text>
+        <text class="dg-s" x="400" y="206" text-anchor="middle">V-JEPA + LoRA, trained</text>
+        <path class="dg-line" d="M500 191 H584"/><path class="dg-head" d="M592 191 l-11 -5 v10z"/>
+        <rect class="dg-feat" x="592" y="158" width="170" height="66" rx="33"/>
+        <text class="dg-t" x="677" y="186" text-anchor="middle">Dynamics features</text>
+        <text class="dg-s" x="677" y="206" text-anchor="middle">carry the motion</text>
+        <path class="dg-line" d="M762 191 H832"/><path class="dg-head" d="M840 191 l-11 -5 v10z"/>
+        <rect class="dg-box" x="840" y="158" width="196" height="66" rx="10"/>
+        <text class="dg-t" x="938" y="186" text-anchor="middle">Renderer</text>
+        <text class="dg-s" x="938" y="206" text-anchor="middle">Wan 2.2 + LoRA</text>
+        <path class="dg-line" d="M938 158 V104"/><path class="dg-head" d="M938 96 l-5 11 h10z"/>
+        <text class="dg-t" x="938" y="84" text-anchor="middle">Sharp video</text>
+        <text class="dg-s" x="938" y="62" text-anchor="middle">9 frames of the exposure</text>
+        <!-- arrows (optional) -->
+        <rect class="dg-enc" x="300" y="262" width="200" height="52" rx="10"/>
+        <text class="dg-c" x="400" y="284" text-anchor="middle">ARROW CUES</text>
+        <text class="dg-s" x="400" y="302" text-anchor="middle">optional, drawn by you</text>
+        <path class="dg-line cue" d="M400 262 V234"/><path class="dg-head cue" d="M400 225 l-5 11 h10z"/>
+        <!-- the photo also conditions the renderer -->
+        <path class="dg-line" d="M109 224 V328 H938 V234"/><path class="dg-head" d="M938 225 l-5 11 h10z"/>
+        <text class="dg-s" x="720" y="320" text-anchor="middle">the photo also conditions the renderer</text>
+      </svg>
+    </div>
+    <div class="three">
+      <div><h4>Dynamics from a single blur</h4><p>A frozen V-JEPA teacher extracts features from sharp training videos. A LoRA-adapted copy learns to predict the same features from repeated copies of the blurred image.</p></div>
+      <div><h4>Editable dynamics</h4><p>Arrows enter the encoder, so the direction is chosen in the features before any pixel is drawn. The same encoder takes zero, one or several arrows.</p></div>
+      <div><h4>The renderer follows the features</h4><p>Give the renderer the features of a reversed video, or of another clip, and the generated motion changes with them. See the test below.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================= the features carry the motion -->
+<section class="block" id="features">
+  <div class="wrap">
+    <p class="eyebrow">Why features</p>
+    <h2>The features carry the motion</h2>
+    <div class="prose">
+      <p class="lead">The renderer never sees the true video. What it knows about the motion reaches it through the features, so the motion it draws changes with them.</p>
+      <p>In the viewer below every panel starts from the same photo. Two panels give our renderer other features (none, or frozen V-JEPA's), one is a renderer trained without features, and one gives our renderer the features of the true video. Over the four test sets, features of the true video give the best results everywhere, while frozen V-JEPA features of the blur, or no features at all, push the output toward a copy of the blur (table below). Single photos vary, as the error under each panel shows.</p>
+    </div>
+
+    <p class="jump"><span class="ctl-label">In this section</span> <a href="#featrows">Same photo, different features</a> <a href="#pca-view">PCA of the features (2 clips)</a> <a href="#feat-swap">Feature swap</a></p>
+
+    <div class="viewer viewer-root" id="featrows" tabindex="0" aria-label="The same blurred photo rendered with different features">
+      <div class="ctl"><span class="ctl-label">Test photo</span><div class="chips" data-r="wins"></div></div>
+      <div class="grid c4" data-r="grid" style="margin-top:.9rem"></div>
+      <div class="tl" data-r="tl"></div>
+      <p class="note"><b>What is and is not compared.</b> "No features" and "Frozen V-JEPA" are swaps at test time into our renderer, which was not retrained for them: they show that this renderer relies on the adapted encoder's features, not what a renderer trained on frozen-encoder features would reach. The trained control is Wan2.2 finetuned the same way without features: it comes close in blind motion, but loses fidelity and cannot take arrows. "Features of the true video" is a diagnostic that needs the sharp video, so it is not a method. EPE as above; a blind panel plays in the order closer to the truth.</p>
+    </div>
+
+    <div class="table-wrap" id="table-features"></div>
+
+    <h3 id="pca-view">PCA of the features: what the adapted encoder sees in a blur</h3>
+    <div class="prose">
+      <p>A picture of the features themselves, on two real held-out clips. Each panel colours V-JEPA's 18 &times; 32 grid by how its tokens change over the four time steps (top three PCA components). The teacher reads the true clip; ours and frozen V-JEPA read only the blur. Ours changes where things move, like the teacher; frozen V-JEPA changes less.</p>
+    </div>
+    <div class="viewer viewer-root" id="pca" tabindex="0" aria-label="PCA colours of each encoder's feature change over four time steps">
+      <div class="ctl"><span class="ctl-label">Clip</span><div class="chips" data-a="clips"></div></div>
+      <div class="grid c5" data-a="grid" style="margin-top:.9rem"></div>
+      <div class="tl" data-a="tl"></div>
+      <p class="note" data-a="facts"></p>
+      <p class="note"><b>Selected clips, not a score.</b> Both were chosen because our token change exceeds frozen V-JEPA's on them, which holds on 27% of the 56 real windows. From each encoder's final-layer tokens its response to a featureless input and each cell's mean over the four steps are removed; the rest is projected on a three-component PCA fitted on ours, smoothed over 2 &times; 2 cells and drawn over the frame. The table above and the test below carry the claim. The clip plays one step per second; pause it and use the arrows to step. The first and last steps colour the whole frame.</p>
+    </div>
+
+    <h3 id="feat-swap">The video follows the inferred features</h3>
+    <div class="prose">
+      <p>One blurred photo of a falling key, rendered three times. The renderer is given the teacher features of the key's own video, of that video reversed, and of a different clip. With the reversed video's features the key rises instead of falling; swapping in the reversal's features reverses the generated motion in all 14 clips tested.</p>
+    </div>
+    <div class="viewer viewer-root" id="feat" tabindex="0" aria-label="The renderer given different features for the same blurred photo">
+      <div class="grid c5" data-f="grid"></div>
+      <div class="tl" data-f="tl"></div>
+      <p class="note">Paper Fig. 11. The first and last panels are true videos; the three in between are rendered from the same blurred photo.</p>
+    </div>
+
+  </div>
+</section>
+
+<!-- ================================================================= results without arrows -->
+<section class="block" id="results">
+  <div class="wrap">
+    <p class="eyebrow">Results &middot; no arrows</p>
+    <h2>From the photo alone, the motion is closer to the truth</h2>
+    <div class="prose">
+      <p class="lead">Without any arrow, Blur2Dynamics has the lowest optical-flow error, scored up to time reversal, of the tested methods on most held-out benchmarks, with competitive picture quality.</p>
+    </div>
+
+    <div class="viewer viewer-root" id="blind" tabindex="0" aria-label="Comparison with other methods on one test photo">
+      <div class="ctl"><span class="ctl-label">Test photo</span><div class="chips" data-b="wins"></div></div>
+      <div class="duo">
+        <figure><div class="frame"><canvas data-b="left"></canvas></div><div class="cap" data-b="leftcap"></div></figure>
+        <figure><div class="frame"><canvas data-b="right"></canvas></div><div class="cap" data-b="rightcap"></div></figure>
+      </div>
+      <div class="tl" data-b="tl"></div>
+      <div class="strip" data-b="strip"></div>
+      <p class="note"><b>How to read this.</b> All panels share one clock; pick any panel to enlarge it beside ours. A method that sees only the photo cannot know which way time ran, so each blind method is scored and shown in the order closer to the truth, marked <span class="mono" style="color:var(--flip)">reversed</span> when that is the reversed order. EPE is the optical-flow end-point error on that clip in pixels (lower is better). Every method is shown at the nine ground-truth times (its nearest output frame). Deblur + I2V starts at the centre of the exposure, so it holds its first frame until then.</p>
+      <p class="note" data-b="unscored" hidden>This Adobe240 window is outside the 154 scored windows, so it has no EPE and every method plays in its stored order.</p>
+    </div>
+
+    <div class="table-wrap" id="table-main"></div>
+  </div>
+</section>
+
+<!-- ================================================================= arrow control -->
+<section class="block" id="control">
+  <div class="wrap">
+    <p class="eyebrow">Results &middot; with arrows</p>
+    <h2>An arrow turns one object around and leaves the rest alone</h2>
+    <div class="prose">
+      <p class="lead">An arrow chooses a direction without prescribing a trajectory or a speed. Flip one arrow and only the object under it reverses.</p>
+      <p>Trajectory-controlled video generators can take the same arrows as point tracks. Below, each method receives the same photo and the same arrows.</p>
+    </div>
+
+    <div class="viewer viewer-root" id="ctrl" tabindex="0" aria-label="Arrow control compared with trajectory-controlled generators">
+      <div class="ctl"><span class="ctl-label">Command</span><div class="chips" data-c="cmds"></div></div>
+      <div class="grid c3" data-c="grid" style="margin-top:.9rem"></div>
+      <div class="tl" data-c="tl"></div>
+      <p class="note">X4K test clip, paper Fig. 6. Error is the track error in pixels against the commanded motion on this clip. The flipped arrow is drawn in <span style="color:var(--flip)">cyan</span>.</p>
+    </div>
+
+    <div class="table-wrap" id="table-control"></div>
+
+    <h3>Arrows drawn by people</h3>
+    <div class="prose">
+      <p>Nine participants freely drew arrows on 16 held-out images, and the cued region follows its cue in 93% of trials. When one cue is reversed, our method reverses just that region in 75% of trials, against 51% for Tora given the same arrows as point tracks.</p>
+    </div>
+    <div class="viewer viewer-root" id="people" tabindex="0" aria-label="Arrows drawn by people on test photos">
+      <div class="ctl"><span class="ctl-label">Photo</span><div class="chips" data-p="wins"></div><span class="ctl-label">Arrows</span><div class="chips" data-p="cmds"></div></div>
+      <div class="grid c3" data-p="grid" style="margin-top:.9rem"></div>
+      <div class="tl" data-p="tl"></div>
+    </div>
+
+    <h3>Any number of frames</h3>
+    <div class="prose">
+      <p>The encoder reads the blurred photo as a stack of repeated copies. Reading more copies gives more output frames from the same photo and arrow.</p>
+    </div>
+    <div class="viewer viewer-root" id="frames" tabindex="0" aria-label="One blurred photo rendered with different numbers of frames">
+      <div class="ctl"><span class="ctl-label">Frames</span><div class="chips" data-n="chips"></div></div>
+      <div class="grid c3" data-n="grid" style="margin-top:.9rem"></div>
+      <div class="tl" data-n="tl"></div>
+      <p class="note">A validation window, with the ground truth at the same frame count. The arrow on the input is the one the model received.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================= test on your own image (A609) -->
+<section class="block" id="try">
+  <div class="wrap">
+    <p class="eyebrow">Try it</p>
+    <h2>Test it on your own photo</h2>
+    <div class="prose">
+      <p class="lead">Give it one motion-blurred photo. Draw an arrow on anything that moved to choose its direction, or leave the photo without arrows and let the model decide.</p>
+    </div>
+    <div class="viewer viewer-root" id="tryit" tabindex="0" aria-label="Run the model on your own blurred photo">
+      <p class="note" data-t="off" style="margin-top:0"><b>Not connected in this copy of the page.</b> The test runs the paper's model on a GPU in our lab, and only the lab's preview of this page is connected to it. A public version needs the released weights and a public host.</p>
+      <div data-t="on" hidden>
+        <div class="ctl">
+          <label class="btn primary" for="try-file">Choose a photo</label>
+          <input type="file" id="try-file" accept="image/jpeg,image/png,image/webp" hidden>
+          <span class="ctl-label">or start from one of ours</span><div class="chips" data-t="samples"></div>
+          <span class="try-pill" data-t="pill"></span>
+        </div>
+        <div class="stage-panes" style="margin-top:.9rem">
+          <figure>
+            <div class="frame try-draw" data-t="pad">
+              <canvas data-t="in" aria-label="Your photo, cropped to the frame the model reads"></canvas>
+              <svg class="arrows" data-t="arrows" aria-hidden="true"></svg>
+              <div class="try-drop" data-t="drop">Drop a blurred photo here, or choose one above</div>
+            </div>
+            <div class="cap"><span class="role">Input</span><span class="t">Your photo</span><span class="s" data-t="incap">cropped to 1280 &times; 736, the frame the model reads</span></div>
+          </figure>
+          <figure>
+            <div class="frame">
+              <canvas data-t="out" aria-label="The generated video"></canvas>
+              <div class="try-wait" data-t="wait">The video appears here</div>
+            </div>
+            <div class="cap"><span class="role">Output</span><span class="t ours">Our video</span><span class="s" data-t="outcap"></span></div>
+          </figure>
+        </div>
+        <div class="ctl" style="margin-top:.8rem">
+          <span class="ctl-label">Arrows</span><div class="chips" data-t="alist"></div>
+          <label class="try-seed">Seed <input type="number" id="try-seed" min="0" max="99999" value="1"></label>
+          <button class="btn primary" type="button" data-t="go" disabled>Generate video</button>
+          <a class="btn" data-t="dl" hidden>Lossless video (.mkv)</a>
+        </div>
+        <div class="try-bar" data-t="bar" hidden><i></i></div>
+        <p class="note" data-t="status" role="status">Choose a photo to start. Drag on the photo from where an object was to where it went to draw an arrow (up to four).</p>
+        <div class="tl" data-t="tl"></div>
+      </div>
+      <p class="note"><b>What to expect.</b> This runs the system of the paper, unchanged: one photo takes about 35 seconds on one A100 once the model is loaded, and photos are processed one at a time. The photo is centre-cropped to the frame the system was evaluated at. An arrow is read as a straight stroke from its tail to its head and only sets the direction; the blur decides the path and the distance. The blur has to come from motion during a single exposure, and results on photos unlike the test sets will vary. Your photo is sent to our lab server, used only for this run and deleted within 24 hours.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================= limits -->
+<section class="block" id="limits">
+  <div class="wrap">
+    <p class="eyebrow">Limits</p>
+    <h2>Where it fails, and samples nobody picked</h2>
+    <div class="limits">
+      <div><h4>Very long streaks</h4><p>When the motion during the exposure is very large, inferring the features fails before the renderer does: with the true features the renderer still works.</p></div>
+      <div><h4>Small objects</h4><p>Small moving objects can be weakly represented in the features, and their motion may be missed.</p></div>
+      <div><h4>A wrong arrow is obeyed</h4><p>An arrow overrides the model's own default. A deliberately wrong arrow can force motion that looks unrealistic.</p></div>
+    </div>
+    <div class="viewer viewer-root" id="samples" tabindex="0" aria-label="Failure cases and samples chosen by list position">
+      <div class="ctl">
+        <span class="ctl-label">Show</span><div class="chips" data-u="mode"></div>
+        <span class="ctl-label">Test set</span><div class="chips" data-u="sets"></div>
+      </div>
+      <p class="note" data-u="rule"></p>
+      <div class="rows" data-u="rows"></div>
+      <div class="tl" data-u="tl"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================= cite -->
+<section class="block" id="cite">
+  <div class="wrap">
+    <p class="eyebrow">Cite</p>
+    <h2>BibTeX</h2>
+    <div class="bib"><pre id="bibtex"></pre><button type="button" id="copybib">Copy</button></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Test photos and ground-truth frames come from these datasets, credited to their authors: GoPro (Nah, Kim and Lee, CVPR 2017; <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), Adobe240 (Su et al., CVPR 2017), X4K1000FPS (Sim, Oh and Kim, ICCV 2021; research and education use), I2-2000FPS (Chennuri et al., ECCV 2024) and RBI (Zhong et al., CVPR 2023). The falling-object clips are synthetic. Compared methods: Tedla et al., Motion-ETR, Animation from Blur, Jin et al., a deblur-then-image-to-video pipeline, a finetuned Wan 2.2, Go-with-the-Track, Wan-Move and Tora. Every number on this page is copied from the paper or from its stored per-clip scores.</p>
+    <p>Clips play as nine frames from the exposure at five frames per second; the 5-, 9- and 17-frame clips of one photo each take the same time per loop. They respect your reduced-motion setting and only run while on screen.</p>
+  </div>
+</footer>
+
+<script src="demo-config.js"></script>
+<script src="media/manifest.js"></script>
+<script src="toy.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
