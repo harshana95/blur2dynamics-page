@@ -2,423 +2,938 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blur2Dynamics</title>
-<meta name="description" content="Blur2Dynamics turns one motion-blurred photo into a short sharp video. Arrows drawn on objects choose which way each one moved.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <script>
-/* ------------------------------------------------------------------ site configuration: the only block to edit for release
-   authors: [{name, url, aff}] (aff = index into affiliations, from 1); empty = "Anonymous authors".
-   links: a URL, or "" to show the button as "coming soon". Nothing here is invented: fill in real URLs when they exist. */
+/* Release configuration (as on the live page): a link is a URL, or "" to show it as "coming soon". Nothing here is invented. */
 window.B2D_CONFIG = {
-  venue: "Under review",
-  authors: [],
-  affiliations: [],
-  links: {
-    paper: "",
-    supplement: "",
-    arxiv: "",
-    code: "",
-    weights: ""
-  },
-  bibtex: "@article{blur2dynamics,\n  title  = {Blur2Dynamics: Adapting Video Encoders to Infer Latent-Video Features from a Single Blurred Image},\n  author = {Anonymous},\n  note   = {Under review},\n  year   = {2026}\n}"
+  links: { paper: "https://arxiv.org/abs/2611.41561", code: "", weights: "" },
+  authors: [{ name: "Harshana Weligampola", url: "", aff: 1 }, { name: "Tharindu Wickramasinghe", url: "", aff: 1 },
+            { name: "Yu Yuan", url: "", aff: 1 }, { name: "Stanley H. Chan", url: "", aff: 1 }],   // as on arXiv 2611.41561
+  affiliations: ["Purdue University"],
+  bibtex: "@article{weligampola2026blur2dynamics,\n  title   = {Blur2Dynamics: Adapting Video Encoders to Infer Latent-Video Features from a Single Blurred Image},\n  author  = {Weligampola, Harshana and Wickramasinghe, Tharindu and Yuan, Yu and Chan, Stanley H.},\n  journal = {arXiv preprint arXiv:2611.41561},\n  year    = {2026}\n}"
 };
-/* theme: follow the system unless the visitor chose one */
-try { var t = localStorage.getItem("b2d-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}
 </script>
+<script src="demo-config.js"></script>
+<style>
+/* Blur2Dynamics project page, four tabs. Media come from ./media and ./media_extra.
+   Every number is copied from the paper / the live page's tables; nothing is recomputed. */
+:root{--bg:#fff;--fg:#0f1222;--mute:#5b6072;--line:#e7e8ee;--soft:#f5f6fa;--acc:#2f5bff;--acc2:#00b3a4;--cue:#ffd23f;--flip:#00a6c4;--good:#0a8f5a;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b0d16;--fg:#eef0f7;--mute:#9aa0b4;--line:#22263a;--soft:#141828;--acc:#6f8cff;--good:#3ccf8e;--flip:#3fd8f5;--warn:#f59e0b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:8px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+/* top bar with four tabs */
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:28px;height:64px}
+.brand{font-weight:800;letter-spacing:-.02em;font-size:18px;text-decoration:none}
+.brand b{color:var(--acc)}
+.topnav{display:flex;gap:4px;margin-left:auto}
+.topnav a{color:var(--mute);text-decoration:none;font-weight:500;font-size:15px;padding:10px 14px;border-radius:999px}
+.topnav a.on{color:var(--fg);background:var(--soft)}
+.cta-s{background:var(--fg);color:var(--bg);text-decoration:none;font-weight:600;font-size:14px;padding:10px 16px;border-radius:999px;white-space:nowrap}
+.tabbar{display:none}
+[data-tab]{display:none}
+[data-tab].on{display:block}
+/* type */
+h1{font-size:clamp(34px,5.6vw,64px);line-height:1.04;letter-spacing:-.035em;margin:0 auto 18px;max-width:880px;font-weight:800}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.ph{padding:56px 0 8px;text-align:center}
+.ph h1{font-size:clamp(30px,4.4vw,48px);margin-bottom:12px}
+h2{font-size:clamp(24px,2.6vw,32px);letter-spacing:-.02em;margin:0 0 8px;line-height:1.15}
+.sec{margin:72px 0 0}
+.sec > .lead{color:var(--mute);font-size:17px;margin:0 0 22px;max-width:720px}
+.sub{font-size:clamp(17px,1.6vw,20px);color:var(--mute);max-width:620px;margin:0 auto 30px}
+.small{font-size:13px;color:var(--mute)}
+.fine{font-size:13px;color:var(--mute);margin:12px 0 0;max-width:820px}
+/* buttons and chips */
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.byline{font-size:15px;color:var(--mute);max-width:760px;margin:-14px auto 26px}
+.byline .nm{color:var(--fg);font-weight:500;white-space:nowrap}
+.byline a.nm{text-decoration:none}
+.byline .aff{white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:11px 22px;border-radius:999px;font-weight:600;text-decoration:none;font-size:15px;border:0;font-family:inherit;cursor:pointer}
+.btn.p{background:var(--acc);color:#fff}
+.btn.g{border:1px solid var(--line);color:var(--fg);background:var(--bg)}
+.btn:disabled{opacity:.45;cursor:default}
+.soon{color:var(--mute);cursor:default}
+.btn.soon{border-style:dashed}
+.soon em{font-style:normal;font-weight:500;font-size:12px;margin-left:2px;opacity:.85}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:3px;gap:2px}
+.seg button{border:0;background:none;font:inherit;font-size:14px;font-weight:500;color:var(--mute);min-height:40px;padding:8px 15px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.ctl .lab{font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;min-width:96px}
+.mrow{display:none}
+/* player: one per viewer, all its clips on one clock */
+.pctl{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pbtn{width:40px;height:40px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--fg);display:grid;place-items:center;cursor:pointer;padding:0}
+.pbtn svg{width:16px;height:16px}
+.pctl input[type=range]{flex:1 1 80px;min-width:0;accent-color:var(--acc);height:28px}
+.pfr{font-size:13px;color:var(--mute);min-width:88px;text-align:right;font-variant-numeric:tabular-nums}
+/* media panes */
+.card-box{background:var(--soft);border:1px solid var(--line);border-radius:24px;padding:18px}
+.pane{position:relative;border-radius:12px;overflow:hidden;background:#000}
+.pane .img,.pane .spr{position:absolute;inset:0;background-repeat:no-repeat}
+.pane .img{background-size:cover;background-position:center}
+.pane svg.ar{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tag{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;letter-spacing:.03em;text-transform:uppercase}
+.fig{margin:0}
+.fig figcaption{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:14px;font-weight:600}
+.fig figcaption span{font-weight:500;color:var(--mute);font-size:13px;text-align:right}
+.fig figcaption .us{color:var(--acc)}
+.grid{display:grid;gap:14px}
+.grid>*{min-width:0}
+[hidden]{display:none!important}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g5{grid-template-columns:repeat(5,1fr)}
+.rev{color:var(--flip)!important}
+/* overview */
+.hero{padding:72px 0 28px;text-align:center}
+.panes{display:grid;grid-template-columns:1fr 56px 1fr;align-items:center}
+.arrow{display:grid;place-items:center;color:var(--mute)}
+.bar2{display:flex;align-items:center;gap:16px;margin-top:6px;flex-wrap:wrap}
+.bar2 .pctl{flex:1;min-width:220px;margin-top:0}
+.proof{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:64px 0 0}
+.card{border:1px solid var(--line);border-radius:20px;padding:26px 26px 22px}
+.big{font-size:46px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.big small{font-size:20px;font-weight:700;color:var(--mute)}
+.card p{margin:12px 0 0;font-weight:600}
+.card .vs{font-weight:400;color:var(--mute);font-size:14px;margin-top:6px}
+.how{margin:72px 0 0;text-align:center}
+.steps{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:center}
+.step{background:var(--soft);border-radius:18px;padding:22px}
+.step .n{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;margin:0 auto 10px;font-size:14px}
+.step b{display:block;font-size:17px}
+.step span{color:var(--mute);font-size:14px}
+.chev{color:var(--mute);font-size:22px}
+.more{display:inline-block;margin-top:22px;color:var(--acc);font-weight:600;text-decoration:none;padding:10px 4px}
+/* how it works */
+.diagram{background:var(--soft);border:1px solid var(--line);border-radius:24px;padding:22px 18px;margin-top:28px}
+.diagram svg{width:100%;height:auto;display:block}
+.diagram .dg-vt{display:none;max-width:380px;margin:0 auto}
+.dg-box{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.dg-us{fill:color-mix(in srgb,var(--acc) 10%,var(--bg));stroke:var(--acc);stroke-width:1.5}
+.dg-cue{fill:color-mix(in srgb,var(--cue) 22%,var(--bg));stroke:#d9a900;stroke-width:1.5}
+.dg-train{fill:none;stroke:var(--mute);stroke-width:1.2;stroke-dasharray:5 5}
+.dg-t{fill:var(--fg);font:700 17px Inter,sans-serif}
+.dg-s{fill:var(--mute);font:500 13px Inter,sans-serif}
+.dg-l{stroke:var(--mute);stroke-width:2;fill:none}
+.dg-h{fill:var(--mute)}
+.points{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:18px}
+.points div{border:1px solid var(--line);border-radius:18px;padding:20px}
+.points b{display:block;margin-bottom:4px}
+.points span{color:var(--mute);font-size:14px}
+/* tables: the method column stays visible while the numbers scroll */
+.tbl{overflow-x:auto;margin-top:16px;border:1px solid var(--line);border-radius:16px}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:560px}
+th,td{padding:12px 16px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--bg)}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;z-index:1;white-space:normal;min-width:150px}
+thead th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600;background:var(--soft)}
+tbody tr:last-child td{border-bottom:0}
+tr.us td{font-weight:700;background:color-mix(in srgb,var(--acc) 7%,var(--bg))}
+tr.us td:first-child{color:var(--acc)}
+tr.sepr td{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:600;padding-top:16px}
+td.best{color:var(--good);font-weight:800}
+.tpick{margin-top:22px}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin:0 0 22px}
+.stat{border:1px solid var(--line);border-radius:18px;padding:18px 22px;display:flex;flex-direction:column;gap:4px}
+.stat b{font-size:34px;letter-spacing:-.02em;font-weight:800;line-height:1.1}
+.stat b small{font-size:20px;font-weight:700;color:var(--mute)}
+.stat span{color:var(--mute);font-size:14px}
+.lim{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:0 0 22px}
+.lim div{background:var(--soft);border-radius:18px;padding:20px}
+.lim b{display:block;margin-bottom:4px}
+.lim span{color:var(--mute);font-size:14px}
+/* try it */
+.try{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.try>*{min-width:0}
+.drop{position:relative;border:0;border-radius:14px;aspect-ratio:1280/736;display:grid;place-items:center;text-align:center;color:var(--mute);background:var(--bg);cursor:crosshair;overflow:hidden;user-select:none;touch-action:none}
+.drop .img{position:absolute;inset:0;background-size:cover;background-position:center}
+.drop svg{position:absolute;inset:0;width:100%;height:100%}
+.drop .msg{position:relative;font-size:15px;padding:20px}
+.drop .msg b{display:block;color:var(--fg);font-size:17px;margin-bottom:4px}
+.drop::after{content:"";position:absolute;inset:0;border:2px dashed var(--line);border-radius:14px;pointer-events:none}
+.drop.has::after{display:none}
+.drop.busy{cursor:progress}
+.drop.has .msg{display:none}
+.drop .croplab{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;display:none}
+.drop.has .croplab{display:block}
+.out{position:relative;border-radius:14px;aspect-ratio:1280/736;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;color:var(--mute);overflow:hidden;text-align:center;padding:16px}
+.out .spr{position:absolute;inset:0;background-repeat:no-repeat}
+.out .badge{position:absolute;left:10px;top:10px;background:var(--fg);color:var(--bg);font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;letter-spacing:.03em;text-transform:uppercase;display:none}
+.out.stored .badge{display:block}
+.out .prog{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(127,127,127,.18)}
+.out .prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+.alist{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.chip{display:inline-flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:999px;padding:0 2px 0 12px;font-size:14px;background:var(--bg)}
+.chip button{border:0;background:none;font:inherit;font-size:16px;width:36px;height:36px;border-radius:50%;cursor:pointer;color:var(--fg)}
+.chip button:disabled{color:var(--mute);cursor:default}
+.chip.flip{border-color:var(--flip)}
+.gpuline{margin:8px 0 0;font-size:13px;color:var(--mute);text-align:right}
+.gpuline i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:6px;vertical-align:1px}
+.gpuline[data-s=ready] i{background:var(--good)}.gpuline[data-s=busy] i,.gpuline[data-s=loading] i{background:var(--warn)}
+.dl{display:inline-block;margin:10px 0 0;font-size:14px;font-weight:600;color:var(--acc)}
+.gorow{display:flex;align-items:center;gap:14px;margin:14px 0 0;flex-wrap:wrap;justify-content:flex-end}
+.hint{font-size:14px;color:var(--mute);flex:1 1 200px;min-width:0}
+.hint.stored{color:var(--fg);font-weight:500}
+.thumbs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.thumbs>*{min-width:0}
+.thumbs button{border:2px solid transparent;border-radius:10px;padding:0;overflow:hidden;cursor:pointer;background:none;aspect-ratio:1280/736;min-height:44px}
+.thumbs button[aria-pressed=true]{border-color:var(--acc)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.status{margin:12px 0 0;font-size:14px;color:var(--mute);min-height:1.5em}
+.status.warn{color:var(--warn)}
+/* footer and citation dialog */
+footer{margin:88px 0 0;border-top:1px solid var(--line);padding:28px 0 40px}
+footer .wrap{display:flex;gap:6px 22px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mute)}
+footer a,footer .linkbtn{color:var(--mute);text-decoration:none;padding:10px 0;display:inline-block}
+.linkbtn{background:none;border:0;font:inherit;cursor:pointer}
+footer .linkbtn{text-decoration:underline;text-underline-offset:3px}
+footer .wrap.credits{display:block;margin-top:10px}
+footer .credits p{margin:0;font-size:12.5px;line-height:1.55;max-width:920px}
+footer .credits a{display:inline;padding:0;text-decoration:underline}
+dialog{border:1px solid var(--line);border-radius:18px;padding:24px;max-width:min(640px,calc(100vw - 32px));background:var(--bg);color:var(--fg)}
+dialog::backdrop{background:rgba(10,12,22,.45)}
+dialog h3{margin:0 0 12px}
+dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.dlg-act{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+@media (max-width:1100px){.proof{grid-template-columns:repeat(2,1fr)} .g5{grid-template-columns:repeat(3,1fr)} .thumbs{grid-template-columns:repeat(4,1fr)}}
+@media (max-width:760px){
+  .topnav,.cta-s{display:none}
+  .tabbar{display:flex;gap:4px;overflow-x:auto;padding:4px 12px 6px;border-top:1px solid var(--line)}
+  .tabbar a{flex:none;color:var(--mute);text-decoration:none;font-weight:500;font-size:14px;padding:12px 12px;border-radius:999px;min-height:44px}
+  .tabbar a.on{color:var(--fg);background:var(--soft)}
+  header .wrap{height:52px}
+  .wrap{padding:0 16px}
+  /* hero: the demo comes right after the headline; resources fold into one compact line */
+  .hero{padding:28px 0 20px}
+  .sub{margin-bottom:18px}
+  .byline{font-size:14px;margin:-8px auto 16px}
+  .btns{gap:4px 6px}
+  .btns .btn.p{flex-basis:100%}
+  .btns .btn.g{border:0;background:none;color:var(--mute);font-size:14px;padding:6px 10px}
+  .hero .card-box{margin-top:20px!important}
+  .panes{grid-template-columns:1fr;gap:8px} .arrow{transform:rotate(90deg);height:28px}
+  .proof,.steps,.points,.stats,.lim{grid-template-columns:1fr} .chev{transform:rotate(90deg)}
+  .try{grid-template-columns:minmax(0,1fr)}
+  .gorow{flex-direction:column;align-items:stretch;gap:10px}
+  .gorow .hint{flex:none}
+  .g2,.g3,.g4{grid-template-columns:1fr 1fr} .g5{grid-template-columns:1fr 1fr}
+  .thumbs{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
+  .fig figcaption{flex-direction:column;gap:0} .fig figcaption span{text-align:left}
+  /* controls: label above, full-width group, 44 px targets */
+  .ctl{flex-direction:column;align-items:stretch;gap:6px}
+  .ctl .lab{min-width:0}
+  .seg{display:flex;width:100%}
+  .seg button{flex:1 1 auto;min-height:44px}
+  .pbtn{width:44px;height:44px}
+  .chip button{width:44px;height:44px}
+  .gpuline{text-align:left}
+  .mrow{display:flex}
+  .hide-m{display:none}
+  table.picked{min-width:0}
+  th,td{padding:10px 10px}
+  thead th{white-space:normal}
+  th:first-child,td:first-child{min-width:120px}
+  .diagram .dg-hz{display:none} .diagram .dg-vt{display:block}
+  .bar2{flex-direction:column;align-items:stretch}
+}
+</style>
 </head>
 <body>
-
-<header class="bar">
+<header>
   <div class="wrap">
-    <a class="mark" href="#top">Blur2Dynamics</a>
-    <nav aria-label="Sections">
-      <a href="#problem">Problem</a>
-      <a href="#method">Method</a>
-      <a href="#features">Features</a>
-      <a href="#pca-view">PCA</a>
-      <a href="#results">No arrows</a>
-      <a href="#control">Arrows</a>
-      <a href="#try">Try it</a>
-      <a href="#limits">Limits</a>
-      <a href="#cite">Cite</a>
-    </nav>
-    <button class="theme" id="theme" type="button" aria-label="Switch between light and dark">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm0 1.5v11a5.5 5.5 0 0 1 0-11Z"/></svg>
-    </button>
+    <a class="brand" href="#overview">Blur<b>2</b>Dynamics</a>
+    <nav class="topnav" aria-label="Sections"><a href="#overview">Overview</a><a href="#how">How it works</a><a href="#results">Results</a><a href="#try">Try it</a></nav>
+    <a class="cta-s" href="#try" data-static="Try the examples">Try your photo</a>
   </div>
+  <nav class="tabbar" aria-label="Sections"><a href="#overview">Overview</a><a href="#how">How it works</a><a href="#results">Results</a><a href="#try">Try it</a></nav>
 </header>
 
-<main id="top">
+<main class="wrap">
 
-<!-- ================================================================= hero: title, links, best examples -->
-<section class="hero">
-  <div class="wrap">
-    <p class="eyebrow" id="venue"></p>
-    <h1><span class="smear">Blur</span><span class="two">2</span>Dynamics</h1>
-    <div class="hero-top">
+<!-- ============================================================ OVERVIEW -->
+<div data-tab="overview">
+  <section class="hero">
+    <h1>See the motion <em>hidden in a blurry photo</em></h1>
+    <p class="sub">One blurred photo in, a sharp video out. Draw an arrow to choose which way something moved.</p>
+    <p class="byline" id="byline" hidden></p>
+    <div class="btns">
+      <a class="btn p" href="#try" data-static="Try the examples">Try it on your photo</a>
+      <a class="btn g" data-link="paper">Paper</a>
+      <a class="btn g" data-link="code">Code</a>
+    </div>
+    <div class="card-box" style="margin-top:44px" id="ov-box">
+      <div class="panes">
+        <div class="pane" style="aspect-ratio:1280/736" id="ov-in"><div class="img"></div><svg class="ar" viewBox="0 0 1000 575" preserveAspectRatio="none"></svg><span class="tag">Blurred photo</span></div>
+        <div class="arrow" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="pane" style="aspect-ratio:1280/736" id="ov-out"><div class="spr"></div><span class="tag">Our video</span></div>
+      </div>
+      <div class="bar2" id="ov-bar">
+        <div class="seg" id="ov-seg"></div>
+      </div>
+      <p class="small" style="margin:8px 0 0;text-align:left">Real test clip, held out from training. Arrows simulated from the true motion.</p>
+    </div>
+  </section>
+  <section class="proof" aria-label="Key results">
+    <div class="card"><div class="big">1.09<small> px</small></div><p>Motion error on real camera blur</p><div class="vs">Next best: 1.97 px (Tedla et al.)</div></div>
+    <div class="card"><div class="big">97<small>%</small></div><p>Follows the arrows on real clips</p><div class="vs">Even with one object reversed against the rest: 94% vs 65% for the next best</div></div>
+    <div class="card"><div class="big">2&times;<small> faster</small></div><p>34 s per video, arrows add no time</p><div class="vs">vs 69 s for Tedla et al.</div></div>
+    <div class="card"><div class="big">5&ndash;17<small> frames</small></div><p>5, 9 or 17 frames from one photo</p><div class="vs">No retraining; arrows still set the direction</div></div>
+  </section>
+  <section class="how">
+    <h2 style="margin-bottom:28px">How it works</h2>
+    <div class="steps">
+      <div class="step"><div class="n">1</div><b>A blurred photo</b><span>The blur records the motion</span></div>
+      <div class="chev" aria-hidden="true">&rsaquo;</div>
+      <div class="step"><div class="n">2</div><b>Read the motion</b><span>A video encoder infers it from the blur</span></div>
+      <div class="chev" aria-hidden="true">&rsaquo;</div>
+      <div class="step"><div class="n">3</div><b>Render the video</b><span>Sharp frames across the exposure</span></div>
+    </div>
+    <a class="more" href="#how">How it works &rarr;</a>
+  </section>
+</div>
+
+<!-- ============================================================ HOW IT WORKS -->
+<div data-tab="how">
+  <section class="ph">
+    <h1>Read the motion, then render it</h1>
+    <p class="sub" style="margin-bottom:0">Two models, one after the other. Arrows are optional.</p>
+  </section>
+
+  <div class="diagram">
+    <svg class="dg-hz" viewBox="0 0 1100 300" role="img" aria-label="The blurred photo and optional arrows go into the motion reader, which outputs motion features; the video renderer turns the photo and the features into a sharp video. In training, the motion reader learns to match features taken from the real sharp video.">
+      <rect class="dg-box" x="10" y="96" width="170" height="74" rx="12"/><text class="dg-t" x="95" y="128" text-anchor="middle">Blurred photo</text><text class="dg-s" x="95" y="150" text-anchor="middle">one image</text>
+      <rect class="dg-cue" x="240" y="214" width="190" height="56" rx="12"/><text class="dg-t" x="335" y="240" text-anchor="middle">Your arrows</text><text class="dg-s" x="335" y="259" text-anchor="middle">optional</text>
+      <path class="dg-l" d="M180 133 H232"/><path class="dg-h" d="M240 133 l-11 -6 v12z"/>
+      <path class="dg-l" d="M335 214 V180"/><path class="dg-h" d="M335 171 l-6 11 h12z"/>
+      <rect class="dg-us" x="240" y="96" width="190" height="74" rx="12"/><text class="dg-t" x="335" y="128" text-anchor="middle">Motion reader</text><text class="dg-s" x="335" y="150" text-anchor="middle">V-JEPA + LoRA</text>
+      <path class="dg-l" d="M430 133 H482"/><path class="dg-h" d="M490 133 l-11 -6 v12z"/>
+      <rect class="dg-us" x="490" y="96" width="180" height="74" rx="37"/><text class="dg-t" x="580" y="128" text-anchor="middle">Motion features</text><text class="dg-s" x="580" y="150" text-anchor="middle">what moved, and how</text>
+      <path class="dg-l" d="M670 133 H722"/><path class="dg-h" d="M730 133 l-11 -6 v12z"/>
+      <rect class="dg-us" x="730" y="96" width="170" height="74" rx="12"/><text class="dg-t" x="815" y="128" text-anchor="middle">Video renderer</text><text class="dg-s" x="815" y="150" text-anchor="middle">Wan 2.2 + LoRA</text>
+      <path class="dg-l" d="M900 133 H952"/><path class="dg-h" d="M960 133 l-11 -6 v12z"/>
+      <rect class="dg-box" x="960" y="96" width="130" height="74" rx="12"/><text class="dg-t" x="1025" y="128" text-anchor="middle">Sharp video</text><text class="dg-s" x="1025" y="150" text-anchor="middle">9 frames</text>
+      <path class="dg-l" d="M95 170 V196 H815 V180"/><path class="dg-h" d="M815 171 l-6 11 h12z"/>
+      <text class="dg-s" x="620" y="190" text-anchor="middle">the photo also goes to the renderer</text>
+      <rect class="dg-train" x="240" y="14" width="430" height="58" rx="12"/>
+      <text class="dg-s" x="455" y="38" text-anchor="middle" style="font-weight:700;fill:var(--fg)">Training only</text>
+      <text class="dg-s" x="455" y="58" text-anchor="middle">learns to match the features of the real sharp video</text>
+    </svg>
+    <!-- the same diagram as a vertical sequence for phones -->
+    <svg class="dg-vt" viewBox="0 0 360 660" role="img" aria-label="Top to bottom: blurred photo, motion reader (with optional arrows), motion features, video renderer (which also gets the photo), sharp video. In training, the motion reader learns to match features of the real sharp video.">
+      <rect class="dg-box" x="70" y="10" width="220" height="64" rx="12"/><text class="dg-t" x="180" y="38" text-anchor="middle">Blurred photo</text><text class="dg-s" x="180" y="59" text-anchor="middle">one image</text>
+      <path class="dg-l" d="M180 74 V112"/><path class="dg-h" d="M180 120 l-6 -11 h12z"/>
+      <rect class="dg-us" x="70" y="120" width="220" height="64" rx="12"/><text class="dg-t" x="180" y="148" text-anchor="middle">Motion reader</text><text class="dg-s" x="180" y="169" text-anchor="middle">V-JEPA + LoRA</text>
+      <rect class="dg-cue" x="214" y="200" width="130" height="52" rx="12"/><text class="dg-t" x="279" y="223" text-anchor="middle" style="font-size:15px">Your arrows</text><text class="dg-s" x="279" y="241" text-anchor="middle">optional</text>
+      <path class="dg-l" d="M279 200 V194"/><path class="dg-h" d="M279 184 l-6 11 h12z"/>
+      <path class="dg-l" d="M180 184 V262"/><path class="dg-h" d="M180 270 l-6 -11 h12z"/>
+      <rect class="dg-us" x="70" y="270" width="220" height="64" rx="32"/><text class="dg-t" x="180" y="298" text-anchor="middle">Motion features</text><text class="dg-s" x="180" y="319" text-anchor="middle">what moved, and how</text>
+      <path class="dg-l" d="M180 334 V372"/><path class="dg-h" d="M180 380 l-6 -11 h12z"/>
+      <rect class="dg-us" x="70" y="380" width="220" height="64" rx="12"/><text class="dg-t" x="180" y="408" text-anchor="middle">Video renderer</text><text class="dg-s" x="180" y="429" text-anchor="middle">Wan 2.2 + LoRA</text>
+      <path class="dg-l" d="M70 42 H30 V412 H62"/><path class="dg-h" d="M70 412 l-11 -6 v12z"/>
+      <text class="dg-s" x="22" y="230" text-anchor="middle" transform="rotate(-90 22 230)">the photo also goes to the renderer</text>
+      <path class="dg-l" d="M180 444 V482"/><path class="dg-h" d="M180 490 l-6 -11 h12z"/>
+      <rect class="dg-box" x="70" y="490" width="220" height="64" rx="12"/><text class="dg-t" x="180" y="518" text-anchor="middle">Sharp video</text><text class="dg-s" x="180" y="539" text-anchor="middle">9 frames</text>
+      <rect class="dg-train" x="20" y="580" width="320" height="64" rx="12"/>
+      <text class="dg-s" x="180" y="606" text-anchor="middle" style="font-weight:700;fill:var(--fg)">Training only</text>
+      <text class="dg-s" x="180" y="626" text-anchor="middle">learns from the real video's features</text>
+    </svg>
+  </div>
+  <div class="points">
+    <div><b>Learns from sharp videos</b><span>The motion reader is trained to predict what a video encoder sees in the real video, from the blur alone.</span></div>
+    <div><b>Arrows set the direction</b><span>An arrow picks which way an object moved. The blur already fixes the path and the distance.</span></div>
+    <div><b>The video follows the features</b><span>Change the features and the motion changes with them.</span></div>
+  </div>
+
+  <section class="sec">
+    <h2>A blur shows the path, not the direction</h2>
+    <p class="lead">Both videos below give exactly the same blurred photo. An arrow picks one.</p>
+    <div class="card-box" id="how-dir-box"><div class="grid g3" id="how-dir"></div></div>
+    <p class="fine" id="how-dir-note"></p>
+  </section>
+
+  <section class="sec">
+    <h2>The video follows the features</h2>
+    <p class="lead">One photo of a falling key, rendered three times with different features. With the reversed video's features the key rises. This held in all 14 clips tested.</p>
+    <div class="card-box" id="how-feat-box"><div class="grid g5" id="how-feat"></div></div>
+    <p class="fine">Paper Fig. 11. The first and last panels are real videos; the three between are rendered from the same blurred photo.</p>
+  </section>
+  <div style="text-align:center"><a class="more" href="#results">See the results &rarr;</a></div>
+</div>
+
+<!-- ============================================================ RESULTS -->
+<div data-tab="results">
+  <section class="ph">
+    <h1>Results</h1>
+    <p class="sub" style="margin-bottom:0">Tested on held-out clips from four benchmarks, including real camera blur.</p>
+  </section>
+
+  <section class="sec" style="margin-top:40px">
+    <h2>From the photo alone</h2>
+    <p class="lead">No arrows. Lowest motion error of the tested methods on all four benchmarks below, with competitive image quality.</p>
+    <div class="card-box" id="bl-box">
+      <div class="ctl"><span class="lab" id="bl-win-l">Photo</span><div class="seg" id="bl-win"></div></div>
+      <div class="ctl"><span class="lab" id="bl-meth-l">Compare with</span><div class="seg" id="bl-meth"></div></div>
+      <div class="grid g4" id="bl-grid"></div>
+    </div>
+    <div id="t-main-box"><div class="tbl"><table id="t-main"></table></div></div>
+    <p class="fine">Motion error: optical-flow end-point error in pixels, lower is better. Without arrows a method cannot know which way time ran, so it is scored in the better of the two orders (marked <span class="rev">reversed</span> in the viewer when that is the reversed order). With arrows it is scored in the commanded order. Image quality scores (PSNR, LPIPS) are in the paper.</p>
+  </section>
+
+  <section class="sec">
+    <h2>With arrows</h2>
+    <p class="lead">Each method gets the same photo and the same arrows. Flip one arrow and only that object reverses.</p>
+    <div class="card-box" id="ct-box">
+      <div class="ctl"><span class="lab">Arrows</span><div class="seg" id="ct-cmd"></div></div>
+      <div class="grid g2" id="ct-top"></div>
+      <div class="grid g3" id="ct-bot" style="margin-top:14px"></div>
+    </div>
+    <div id="t-ctrl-box"><div class="tbl"><table id="t-ctrl"></table></div></div>
+    <p class="fine">Real held-out clips (paper Table 2). Two objects with opposite arrows: 30 clips, 60 commands. One region reversed against the rest: 66 trials. Follows: every commanded part moves the commanded way. Error: track error in pixels. The other methods receive the arrows as point tracks.</p>
+  </section>
+
+  <section class="sec">
+    <h2>Arrows drawn by people</h2>
+    <div class="stats">
+      <div class="stat"><b>93%</b><span>of freely drawn arrows followed (9 people, 16 photos)</span></div>
+      <div class="stat"><b>75% <small>vs 51%</small></b><span>reverse just the cued object when one arrow is flipped (Tora: 51%)</span></div>
+    </div>
+    <div class="card-box" id="pp-box">
+      <div class="ctl"><span class="lab">Photo</span><div class="seg" id="pp-win"></div></div>
+      <div class="ctl"><span class="lab">Arrows</span><div class="seg" id="pp-cmd"></div></div>
+      <div class="grid g3" id="pp-grid"></div>
+      <p class="fine" id="pp-note"></p>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>5, 9 or 17 frames</h2>
+    <p class="lead">The same photo, rendered at 5, 9 or 17 frames. No retraining.</p>
+    <div class="card-box" id="fr-box">
+      <div class="ctl"><span class="lab">Frames</span><div class="seg" id="fr-n"></div></div>
+      <div class="grid g3" id="fr-grid"></div>
+    </div>
+    <p class="fine">These three lengths are the ones tested. The model reads the photo 4, 8 or 16 times and renders one more frame than it reads.</p>
+  </section>
+
+  <section class="sec" id="limits">
+    <h2>Limitations</h2>
+    <p class="lead">Where it fails, and samples nobody picked.</p>
+    <div class="lim">
+      <div><b>Very long streaks</b><span>With very large motion, reading the motion fails first; the renderer still works with the true features.</span></div>
+      <div><b>Small objects</b><span>Small moving objects can be missed.</span></div>
+      <div><b>A wrong arrow is obeyed</b><span>A deliberately wrong arrow can force unrealistic motion.</span></div>
+    </div>
+    <div class="card-box" id="lm-box">
+      <div class="ctl"><span class="lab">Show</span><div class="seg" id="lm-mode"></div></div>
+      <div class="ctl"><span class="lab">Test set</span><div class="seg" id="lm-set"></div></div>
+      <div class="ctl"><span class="lab">Clip</span><div class="seg" id="lm-win"></div></div>
+      <div class="grid g4" id="lm-grid"></div>
+      <p class="fine" id="lm-rule"></p>
+    </div>
+  </section>
+</div>
+
+<!-- ============================================================ TRY IT -->
+<div data-tab="try">
+  <section class="ph">
+    <h1>Try it on your photo</h1>
+    <p class="sub" id="tr-sub" style="margin-bottom:0">Upload a blurred photo, drag to draw arrows if you like, and get a video in about 35 seconds.</p>
+  </section>
+  <div class="card-box" style="margin-top:36px">
+    <div class="try">
       <div>
-        <p class="subtitle">Adapting Video Encoders to Infer Latent-Video Features from a Single Blurred Image</p>
-        <p class="byline" id="byline"></p>
+        <div class="drop" id="tr-pad" aria-label="Your photo. Drag from where an object was to where it went to draw an arrow.">
+          <div class="img"></div><svg viewBox="0 0 1000 575" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div class="msg"><b>Drop a blurred photo here</b>or choose a file below, or start from an example</div>
+          <span class="croplab">Crop the model reads: 1280 &times; 736</span>
+        </div>
+        <div class="ctl" style="margin:14px 0 0;flex-direction:row;flex-wrap:wrap">
+          <button class="btn g" type="button" id="tr-choose">Choose a photo</button><input type="file" id="tr-file" accept="image/jpeg,image/png,image/webp" hidden>
+          <button class="btn g" type="button" id="tr-clear" disabled>Clear arrows</button>
+        </div>
+        <div class="alist" id="tr-alist" role="group" aria-label="Your arrows" hidden></div>
+        <p class="small" style="margin:8px 0 0">JPEG, PNG or WebP, up to 25 MB. The photo is centre-cropped to 1280 &times; 736; the frame above shows that crop. Up to four arrows.</p>
+        <div class="ctl" id="tr-cmd-row" style="margin:12px 0 0" hidden><span class="lab">Arrows</span><div class="seg" id="tr-cmd"></div></div>
       </div>
       <div>
-        <p class="tldr">One motion-blurred photo in, a short sharp video out. <b>Draw an arrow</b> on an object to choose which way it moved.</p>
+        <div class="out" id="tr-out"><div class="spr"></div><span class="badge" id="tr-badge">Prerecorded example</span><span id="tr-wait">Your video appears here</span><div class="prog" id="tr-prog" role="progressbar" aria-label="Generating" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><i></i></div></div>
+        <div id="tr-pl"></div>
+        <div class="gorow">
+          <span class="hint" id="tr-hint" aria-live="polite">Choose or drop a photo to enable Generate.</span>
+          <button class="btn p" type="button" id="tr-go" disabled aria-describedby="tr-hint">Generate video</button>
+        </div>
+        <p class="gpuline" id="tr-gpu-line" data-s="off"><i aria-hidden="true"></i><span id="tr-gpu">Checking the GPU&hellip;</span></p>
+        <a class="dl" id="tr-dl" hidden>Download the video (lossless .mkv)</a>
       </div>
     </div>
-    <div class="links" id="links"></div>
-
-    <div class="stage viewer-root" id="stage" tabindex="0" aria-label="Examples: a blurred photo and the video generated from it">
-      <div class="stage-panes">
-        <figure>
-          <div class="frame"><canvas data-s="in"></canvas><svg class="arrows" data-s="arrows" aria-hidden="true"></svg></div>
-        </figure>
-        <figure>
-          <div class="frame"><canvas data-s="out"></canvas></div>
-        </figure>
-      </div>
-      <div class="stage-foot">
-        <div>
-          <div class="cap"><span class="role">Input</span><span class="t">One blurred photo</span><span class="s" data-s="innote"></span></div>
-          <div class="ctl" style="margin-top:.6rem"><span class="ctl-label">Arrows</span><div class="chips" data-s="cmds"></div></div>
-        </div>
-        <div>
-          <div class="cap"><span class="role">Output</span><span class="t" data-s="outtitle">Our video</span><span class="s" data-s="outnote"></span></div>
-          <div class="ctl" style="margin-top:.6rem"><span class="ctl-label">Show</span><div class="chips" data-s="views"></div></div>
-        </div>
-      </div>
-      <div class="tl" data-s="tl"></div>
-      <div class="tl-ends"><span>shutter opens</span><span>shutter closes</span></div>
-      <div class="thumbs" data-s="thumbs"></div>
-    </div>
-    <p class="note">Every arrow choice above is a stored output of the paper's system for that exact command, not a live model. Arrows were drawn by people where the caption says so; the others are simulated from the true motion, as in the paper.</p>
+    <p class="status" id="tr-status" role="status"></p>
+    <div style="margin-top:14px"><div class="ctl"><span class="lab">Examples</span><span class="small">prerecorded results of the paper's system</span></div><div class="thumbs" id="tr-thumbs" role="group" aria-label="Examples"></div></div>
   </div>
-</section>
-
-<!-- ================================================================= the problem: toy exposure -->
-<section class="block" id="problem">
-  <div class="wrap">
-    <p class="eyebrow">The problem</p>
-    <h2>One photo, many videos</h2>
-    <div class="prose">
-      <p class="lead">A camera does not record a moment. While the shutter is open it adds up everything it sees, so anything that moves leaves a streak.</p>
-      <p>The streak keeps the path of the object and how far it went. It does not keep which end came first. Below is a small street scene. The photo on the left is computed in your browser as the average of 48 moments of the scene. Every video on the right adds up to that same photo.</p>
-    </div>
-
-    <div class="toy" id="toy">
-      <div class="toy-main">
-        <div>
-          <div class="toy-col-title"><span class="role">The photo</span><span class="mono muted">average of 48 moments, linear light</span></div>
-          <div class="toy-photo">
-            <canvas data-toy="photo" aria-label="A blurred photo of a street: a red car smeared along the road and a ball smeared down the sky"></canvas>
-            <svg data-toy="overlay" viewBox="0 0 480 270" preserveAspectRatio="none"></svg>
-            <span class="toy-hint" data-toy="hint">Drag along a streak to say which way it moved</span>
-            <span class="toy-shutterlab" data-toy="shutterlab"></span>
-          </div>
-          <div class="toy-dirs" data-toy="dirs"></div>
-          <div class="toy-controls">
-            <button class="btn" type="button" data-toy="shutter">Open the shutter</button>
-            <button class="btn" type="button" data-toy="clear" disabled>Clear arrows</button>
-          </div>
-        </div>
-        <div>
-          <div class="toy-col-title"><span class="role">Videos that give this photo</span><span class="mono muted">click one to watch its photo form</span></div>
-          <div class="toy-grid" data-toy="grid"></div>
-          <div class="toy-readout">
-            <div class="stat"><b data-toy="count">4</b><span>videos behind this one photo</span></div>
-            <div class="stat" data-ok="1"><b data-toy="diff">0</b><span>largest pixel difference between their photos (of 255)</span></div>
-            <div class="stat left"><b data-toy="left">4</b><span>still fit after your arrows</span></div>
-          </div>
-          <div class="toy-controls">
-            <div class="ctl"><span class="ctl-label">Moving objects</span>
-              <div class="chips">
-                <button class="chip" type="button" data-toy-movers="1" aria-pressed="false">1</button>
-                <button class="chip" type="button" data-toy-movers="2" aria-pressed="true">2</button>
-                <button class="chip" type="button" data-toy-movers="3" aria-pressed="false">3</button>
-              </div>
-            </div>
-            <label for="toy-expo">Exposure time <input id="toy-expo" data-toy="expo" type="range" min="15" max="100" value="80"></label>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="prose" style="margin-top:1.6rem">
-      <p>Each moving object can be played forwards or backwards without changing a single pixel of the photo, so <b>n</b> moving objects leave up to <b>2<sup>n</sup></b> candidate videos. A ball that falls and a ball that is thrown up to the same height are the same streak. A longer exposure makes the streak longer and the choice no easier.</p>
-      <p>Choosing the order is half of the task. The other half is restoring what the motion smeared (the car's windows, the seams of the ball) in every frame, consistently over time, from a single image.</p>
-      <p>This is why Blur2Dynamics accepts arrows. An arrow sets only the sign of one object's motion. The blur already supplies the path and the distance, so an arrow cannot contradict the photo.</p>
-    </div>
-  </div>
-</section>
-
-<!-- ================================================================= method -->
-<section class="block" id="method">
-  <div class="wrap">
-    <p class="eyebrow">Method</p>
-    <h2>Infer the motion features first, then render</h2>
-    <div class="prose">
-      <p class="lead">Blur2Dynamics splits the inverse problem in two. An adapted video encoder predicts, from the blurred photo alone, the features a video encoder would extract from the sharp video. A video generator then renders the frames from the photo and those features.</p>
-    </div>
-    <div class="diagram">
-      <svg viewBox="0 0 1060 344" role="img" aria-label="Diagram: the blurred photo, repeated N times, and optional arrows enter the adapted V-JEPA encoder, which predicts features; the Wan 2.2 renderer turns the photo and the features into the sharp video. During training only, a frozen V-JEPA teacher extracts target features from the sharp video.">
-        <!-- training-only row -->
-        <rect class="dg-train" x="24" y="24" width="170" height="66" rx="10"/>
-        <text class="dg-t" x="109" y="52" text-anchor="middle">Sharp video</text>
-        <text class="dg-s" x="109" y="72" text-anchor="middle">training only</text>
-        <path class="dg-line dash" d="M194 57 H292"/><path class="dg-head dash" d="M300 57 l-11 -5 v10z"/>
-        <rect class="dg-train" x="300" y="24" width="200" height="66" rx="10"/>
-        <text class="dg-t" x="400" y="52" text-anchor="middle">Teacher encoder</text>
-        <text class="dg-s" x="400" y="72" text-anchor="middle">V-JEPA, frozen</text>
-        <path class="dg-line dash" d="M500 57 H584"/><path class="dg-head dash" d="M592 57 l-11 -5 v10z"/>
-        <rect class="dg-train" x="592" y="24" width="170" height="66" rx="33"/>
-        <text class="dg-t" x="677" y="52" text-anchor="middle">Target features</text>
-        <text class="dg-s" x="677" y="72" text-anchor="middle">of the sharp video</text>
-        <path class="dg-line dash" d="M677 90 V150"/>
-        <text class="dg-s" x="689" y="126">predicted to match</text>
-        <!-- inference row -->
-        <rect class="dg-box" x="24" y="158" width="170" height="66" rx="10"/>
-        <text class="dg-t" x="109" y="186" text-anchor="middle">Blurred photo</text>
-        <text class="dg-s" x="109" y="206" text-anchor="middle">repeated N times</text>
-        <path class="dg-line" d="M194 191 H292"/><path class="dg-head" d="M300 191 l-11 -5 v10z"/>
-        <rect class="dg-enc" x="300" y="158" width="200" height="66" rx="10"/>
-        <text class="dg-t" x="400" y="186" text-anchor="middle">Adapted encoder</text>
-        <text class="dg-s" x="400" y="206" text-anchor="middle">V-JEPA + LoRA, trained</text>
-        <path class="dg-line" d="M500 191 H584"/><path class="dg-head" d="M592 191 l-11 -5 v10z"/>
-        <rect class="dg-feat" x="592" y="158" width="170" height="66" rx="33"/>
-        <text class="dg-t" x="677" y="186" text-anchor="middle">Dynamics features</text>
-        <text class="dg-s" x="677" y="206" text-anchor="middle">carry the motion</text>
-        <path class="dg-line" d="M762 191 H832"/><path class="dg-head" d="M840 191 l-11 -5 v10z"/>
-        <rect class="dg-box" x="840" y="158" width="196" height="66" rx="10"/>
-        <text class="dg-t" x="938" y="186" text-anchor="middle">Renderer</text>
-        <text class="dg-s" x="938" y="206" text-anchor="middle">Wan 2.2 + LoRA</text>
-        <path class="dg-line" d="M938 158 V104"/><path class="dg-head" d="M938 96 l-5 11 h10z"/>
-        <text class="dg-t" x="938" y="84" text-anchor="middle">Sharp video</text>
-        <text class="dg-s" x="938" y="62" text-anchor="middle">9 frames of the exposure</text>
-        <!-- arrows (optional) -->
-        <rect class="dg-enc" x="300" y="262" width="200" height="52" rx="10"/>
-        <text class="dg-c" x="400" y="284" text-anchor="middle">ARROW CUES</text>
-        <text class="dg-s" x="400" y="302" text-anchor="middle">optional, drawn by you</text>
-        <path class="dg-line cue" d="M400 262 V234"/><path class="dg-head cue" d="M400 225 l-5 11 h10z"/>
-        <!-- the photo also conditions the renderer -->
-        <path class="dg-line" d="M109 224 V328 H938 V234"/><path class="dg-head" d="M938 225 l-5 11 h10z"/>
-        <text class="dg-s" x="720" y="320" text-anchor="middle">the photo also conditions the renderer</text>
-      </svg>
-    </div>
-    <div class="three">
-      <div><h4>Dynamics from a single blur</h4><p>A frozen V-JEPA teacher extracts features from sharp training videos. A LoRA-adapted copy learns to predict the same features from repeated copies of the blurred image.</p></div>
-      <div><h4>Editable dynamics</h4><p>Arrows enter the encoder, so the direction is chosen in the features before any pixel is drawn. The same encoder takes zero, one or several arrows.</p></div>
-      <div><h4>The renderer follows the features</h4><p>Give the renderer the features of a reversed video, or of another clip, and the generated motion changes with them. See the test below.</p></div>
-    </div>
-  </div>
-</section>
-
-<!-- ================================================================= the features carry the motion -->
-<section class="block" id="features">
-  <div class="wrap">
-    <p class="eyebrow">Why features</p>
-    <h2>The features carry the motion</h2>
-    <div class="prose">
-      <p class="lead">The renderer never sees the true video. What it knows about the motion reaches it through the features, so the motion it draws changes with them.</p>
-      <p>In the viewer below every panel starts from the same photo. Two panels give our renderer other features (none, or frozen V-JEPA's), one is a renderer trained without features, and one gives our renderer the features of the true video. Over the four test sets, features of the true video give the best results everywhere, while frozen V-JEPA features of the blur, or no features at all, push the output toward a copy of the blur (table below). Single photos vary, as the error under each panel shows.</p>
-    </div>
-
-    <p class="jump"><span class="ctl-label">In this section</span> <a href="#featrows">Same photo, different features</a> <a href="#pca-view">PCA of the features (2 clips)</a> <a href="#feat-swap">Feature swap</a></p>
-
-    <div class="viewer viewer-root" id="featrows" tabindex="0" aria-label="The same blurred photo rendered with different features">
-      <div class="ctl"><span class="ctl-label">Test photo</span><div class="chips" data-r="wins"></div></div>
-      <div class="grid c4" data-r="grid" style="margin-top:.9rem"></div>
-      <div class="tl" data-r="tl"></div>
-      <p class="note"><b>What is and is not compared.</b> "No features" and "Frozen V-JEPA" are swaps at test time into our renderer, which was not retrained for them: they show that this renderer relies on the adapted encoder's features, not what a renderer trained on frozen-encoder features would reach. The trained control is Wan2.2 finetuned the same way without features: it comes close in blind motion, but loses fidelity and cannot take arrows. "Features of the true video" is a diagnostic that needs the sharp video, so it is not a method. EPE as above; a blind panel plays in the order closer to the truth.</p>
-    </div>
-
-    <div class="table-wrap" id="table-features"></div>
-
-    <h3 id="pca-view">PCA of the features: what the adapted encoder sees in a blur</h3>
-    <div class="prose">
-      <p>A picture of the features themselves, on two real held-out clips. Each panel colours V-JEPA's 18 &times; 32 grid by how its tokens change over the four time steps (top three PCA components). The teacher reads the true clip; ours and frozen V-JEPA read only the blur. Ours changes where things move, like the teacher; frozen V-JEPA changes less.</p>
-    </div>
-    <div class="viewer viewer-root" id="pca" tabindex="0" aria-label="PCA colours of each encoder's feature change over four time steps">
-      <div class="ctl"><span class="ctl-label">Clip</span><div class="chips" data-a="clips"></div></div>
-      <div class="grid c5" data-a="grid" style="margin-top:.9rem"></div>
-      <div class="tl" data-a="tl"></div>
-      <p class="note" data-a="facts"></p>
-      <p class="note"><b>Selected clips, not a score.</b> Both were chosen because our token change exceeds frozen V-JEPA's on them, which holds on 27% of the 56 real windows. From each encoder's final-layer tokens its response to a featureless input and each cell's mean over the four steps are removed; the rest is projected on a three-component PCA fitted on ours, smoothed over 2 &times; 2 cells and drawn over the frame. The table above and the test below carry the claim. The clip plays one step per second; pause it and use the arrows to step. The first and last steps colour the whole frame.</p>
-    </div>
-
-    <h3 id="feat-swap">The video follows the inferred features</h3>
-    <div class="prose">
-      <p>One blurred photo of a falling key, rendered three times. The renderer is given the teacher features of the key's own video, of that video reversed, and of a different clip. With the reversed video's features the key rises instead of falling; swapping in the reversal's features reverses the generated motion in all 14 clips tested.</p>
-    </div>
-    <div class="viewer viewer-root" id="feat" tabindex="0" aria-label="The renderer given different features for the same blurred photo">
-      <div class="grid c5" data-f="grid"></div>
-      <div class="tl" data-f="tl"></div>
-      <p class="note">Paper Fig. 11. The first and last panels are true videos; the three in between are rendered from the same blurred photo.</p>
-    </div>
-
-  </div>
-</section>
-
-<!-- ================================================================= results without arrows -->
-<section class="block" id="results">
-  <div class="wrap">
-    <p class="eyebrow">Results &middot; no arrows</p>
-    <h2>From the photo alone, the motion is closer to the truth</h2>
-    <div class="prose">
-      <p class="lead">Without any arrow, Blur2Dynamics has the lowest optical-flow error, scored up to time reversal, of the tested methods on most held-out benchmarks, with competitive picture quality.</p>
-    </div>
-
-    <div class="viewer viewer-root" id="blind" tabindex="0" aria-label="Comparison with other methods on one test photo">
-      <div class="ctl"><span class="ctl-label">Test photo</span><div class="chips" data-b="wins"></div></div>
-      <div class="duo">
-        <figure><div class="frame"><canvas data-b="left"></canvas></div><div class="cap" data-b="leftcap"></div></figure>
-        <figure><div class="frame"><canvas data-b="right"></canvas></div><div class="cap" data-b="rightcap"></div></figure>
-      </div>
-      <div class="tl" data-b="tl"></div>
-      <div class="strip" data-b="strip"></div>
-      <p class="note"><b>How to read this.</b> All panels share one clock; pick any panel to enlarge it beside ours. A method that sees only the photo cannot know which way time ran, so each blind method is scored and shown in the order closer to the truth, marked <span class="mono" style="color:var(--flip)">reversed</span> when that is the reversed order. EPE is the optical-flow end-point error on that clip in pixels (lower is better). Every method is shown at the nine ground-truth times (its nearest output frame). Deblur + I2V starts at the centre of the exposure, so it holds its first frame until then.</p>
-      <p class="note" data-b="unscored" hidden>This Adobe240 window is outside the 154 scored windows, so it has no EPE and every method plays in its stored order.</p>
-    </div>
-
-    <div class="table-wrap" id="table-main"></div>
-  </div>
-</section>
-
-<!-- ================================================================= arrow control -->
-<section class="block" id="control">
-  <div class="wrap">
-    <p class="eyebrow">Results &middot; with arrows</p>
-    <h2>An arrow turns one object around and leaves the rest alone</h2>
-    <div class="prose">
-      <p class="lead">An arrow chooses a direction without prescribing a trajectory or a speed. Flip one arrow and only the object under it reverses.</p>
-      <p>Trajectory-controlled video generators can take the same arrows as point tracks. Below, each method receives the same photo and the same arrows.</p>
-    </div>
-
-    <div class="viewer viewer-root" id="ctrl" tabindex="0" aria-label="Arrow control compared with trajectory-controlled generators">
-      <div class="ctl"><span class="ctl-label">Command</span><div class="chips" data-c="cmds"></div></div>
-      <div class="grid c3" data-c="grid" style="margin-top:.9rem"></div>
-      <div class="tl" data-c="tl"></div>
-      <p class="note">X4K test clip, paper Fig. 6. Error is the track error in pixels against the commanded motion on this clip. The flipped arrow is drawn in <span style="color:var(--flip)">cyan</span>.</p>
-    </div>
-
-    <div class="table-wrap" id="table-control"></div>
-
-    <h3>Arrows drawn by people</h3>
-    <div class="prose">
-      <p>Nine participants freely drew arrows on 16 held-out images, and the cued region follows its cue in 93% of trials. When one cue is reversed, our method reverses just that region in 75% of trials, against 51% for Tora given the same arrows as point tracks.</p>
-    </div>
-    <div class="viewer viewer-root" id="people" tabindex="0" aria-label="Arrows drawn by people on test photos">
-      <div class="ctl"><span class="ctl-label">Photo</span><div class="chips" data-p="wins"></div><span class="ctl-label">Arrows</span><div class="chips" data-p="cmds"></div></div>
-      <div class="grid c3" data-p="grid" style="margin-top:.9rem"></div>
-      <div class="tl" data-p="tl"></div>
-    </div>
-
-    <h3>Any number of frames</h3>
-    <div class="prose">
-      <p>The encoder reads the blurred photo as a stack of repeated copies. Reading more copies gives more output frames from the same photo and arrow.</p>
-    </div>
-    <div class="viewer viewer-root" id="frames" tabindex="0" aria-label="One blurred photo rendered with different numbers of frames">
-      <div class="ctl"><span class="ctl-label">Frames</span><div class="chips" data-n="chips"></div></div>
-      <div class="grid c3" data-n="grid" style="margin-top:.9rem"></div>
-      <div class="tl" data-n="tl"></div>
-      <p class="note">A validation window, with the ground truth at the same frame count. The arrow on the input is the one the model received.</p>
-    </div>
-  </div>
-</section>
-
-<!-- ================================================================= test on your own image (A609) -->
-<section class="block" id="try">
-  <div class="wrap">
-    <p class="eyebrow">Try it</p>
-    <h2>Test it on your own photo</h2>
-    <div class="prose">
-      <p class="lead">Give it one motion-blurred photo. Draw an arrow on anything that moved to choose its direction, or leave the photo without arrows and let the model decide.</p>
-    </div>
-    <div class="viewer viewer-root" id="tryit" tabindex="0" aria-label="Run the model on your own blurred photo">
-      <p class="note" data-t="off" style="margin-top:0"><b>Not connected in this copy of the page.</b> The test runs the paper's model on a GPU in our lab, and only the lab's preview of this page is connected to it. A public version needs the released weights and a public host.</p>
-      <div data-t="on" hidden>
-        <div class="ctl">
-          <label class="btn primary" for="try-file">Choose a photo</label>
-          <input type="file" id="try-file" accept="image/jpeg,image/png,image/webp" hidden>
-          <span class="ctl-label">or start from one of ours</span><div class="chips" data-t="samples"></div>
-          <span class="try-pill" data-t="pill"></span>
-        </div>
-        <div class="stage-panes" style="margin-top:.9rem">
-          <figure>
-            <div class="frame try-draw" data-t="pad">
-              <canvas data-t="in" aria-label="Your photo, cropped to the frame the model reads"></canvas>
-              <svg class="arrows" data-t="arrows" aria-hidden="true"></svg>
-              <div class="try-drop" data-t="drop">Drop a blurred photo here, or choose one above</div>
-            </div>
-            <div class="cap"><span class="role">Input</span><span class="t">Your photo</span><span class="s" data-t="incap">cropped to 1280 &times; 736, the frame the model reads</span></div>
-          </figure>
-          <figure>
-            <div class="frame">
-              <canvas data-t="out" aria-label="The generated video"></canvas>
-              <div class="try-wait" data-t="wait">The video appears here</div>
-            </div>
-            <div class="cap"><span class="role">Output</span><span class="t ours">Our video</span><span class="s" data-t="outcap"></span></div>
-          </figure>
-        </div>
-        <div class="ctl" style="margin-top:.8rem">
-          <span class="ctl-label">Arrows</span><div class="chips" data-t="alist"></div>
-          <label class="try-seed">Seed <input type="number" id="try-seed" min="0" max="99999" value="1"></label>
-          <button class="btn primary" type="button" data-t="go" disabled>Generate video</button>
-          <a class="btn" data-t="dl" hidden>Lossless video (.mkv)</a>
-        </div>
-        <div class="try-bar" data-t="bar" hidden><i></i></div>
-        <p class="note" data-t="status" role="status">Choose a photo to start. Drag on the photo from where an object was to where it went to draw an arrow (up to four).</p>
-        <div class="tl" data-t="tl"></div>
-      </div>
-      <p class="note"><b>What to expect.</b> This runs the system of the paper, unchanged: one photo takes about 35 seconds on one A100 once the model is loaded, and photos are processed one at a time. The photo is centre-cropped to the frame the system was evaluated at. An arrow is read as a straight stroke from its tail to its head and only sets the direction; the blur decides the path and the distance. The blur has to come from motion during a single exposure, and results on photos unlike the test sets will vary. Your photo is sent to our lab server, used only for this run and deleted within 24 hours.</p>
-    </div>
-  </div>
-</section>
-
-<!-- ================================================================= limits -->
-<section class="block" id="limits">
-  <div class="wrap">
-    <p class="eyebrow">Limits</p>
-    <h2>Where it fails, and samples nobody picked</h2>
-    <div class="limits">
-      <div><h4>Very long streaks</h4><p>When the motion during the exposure is very large, inferring the features fails before the renderer does: with the true features the renderer still works.</p></div>
-      <div><h4>Small objects</h4><p>Small moving objects can be weakly represented in the features, and their motion may be missed.</p></div>
-      <div><h4>A wrong arrow is obeyed</h4><p>An arrow overrides the model's own default. A deliberately wrong arrow can force motion that looks unrealistic.</p></div>
-    </div>
-    <div class="viewer viewer-root" id="samples" tabindex="0" aria-label="Failure cases and samples chosen by list position">
-      <div class="ctl">
-        <span class="ctl-label">Show</span><div class="chips" data-u="mode"></div>
-        <span class="ctl-label">Test set</span><div class="chips" data-u="sets"></div>
-      </div>
-      <p class="note" data-u="rule"></p>
-      <div class="rows" data-u="rows"></div>
-      <div class="tl" data-u="tl"></div>
-    </div>
-  </div>
-</section>
-
-<!-- ================================================================= cite -->
-<section class="block" id="cite">
-  <div class="wrap">
-    <p class="eyebrow">Cite</p>
-    <h2>BibTeX</h2>
-    <div class="bib"><pre id="bibtex"></pre><button type="button" id="copybib">Copy</button></div>
-  </div>
-</section>
+  <p class="fine" id="tr-fine" style="text-align:center;margin:18px auto 0">One photo at a time on one GPU in our lab. Your photo is used only for this run and deleted within 24 hours.</p>
+</div>
 
 </main>
 
-<footer>
-  <div class="wrap">
-    <p>Test photos and ground-truth frames come from these datasets, credited to their authors: GoPro (Nah, Kim and Lee, CVPR 2017; <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), Adobe240 (Su et al., CVPR 2017), X4K1000FPS (Sim, Oh and Kim, ICCV 2021; research and education use), I2-2000FPS (Chennuri et al., ECCV 2024) and RBI (Zhong et al., CVPR 2023). The falling-object clips are synthetic. Compared methods: Tedla et al., Motion-ETR, Animation from Blur, Jin et al., a deblur-then-image-to-video pipeline, a finetuned Wan 2.2, Go-with-the-Track, Wan-Move and Tora. Every number on this page is copied from the paper or from its stored per-clip scores.</p>
-    <p>Clips play as nine frames from the exposure at five frames per second; the 5-, 9- and 17-frame clips of one photo each take the same time per loop. They respect your reduced-motion setting and only run while on screen.</p>
-  </div>
-</footer>
+<footer><div class="wrap">
+  <span>&copy; 2026 Blur2Dynamics</span>
+  <a data-link="paper">Paper</a><a data-link="code">Code</a><a data-link="weights">Weights</a>
+  <a href="#results" data-jump="limits">Limitations</a>
+  <button class="linkbtn" type="button" id="bib-open">BibTeX</button>
+</div>
+<div class="wrap credits"><p>Test photos and ground-truth frames come from these datasets, credited to their authors: GoPro (Nah, Kim and Lee, CVPR 2017; <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), Adobe240 (Su et al., CVPR 2017), X4K1000FPS (Sim, Oh and Kim, ICCV 2021; research and education use), I2-2000FPS (Chennuri et al., ECCV 2024) and RBI (Zhong et al., CVPR 2023). The falling-object clips are synthetic. Compared methods: Tedla et al., Motion-ETR, Animation from Blur, Jin et al., a deblur-then-image-to-video pipeline, a finetuned Wan 2.2, Go-with-the-Track, Wan-Move and Tora. Every number on this page is copied from the paper or from its stored per-clip scores.</p></div></footer>
 
-<script src="demo-config.js"></script>
+<dialog id="bib-dlg" aria-labelledby="bib-h">
+  <h3 id="bib-h">Cite Blur2Dynamics</h3>
+  <pre id="bib-txt"></pre>
+  <div class="dlg-act"><button class="btn p" type="button" id="bib-copy">Copy BibTeX</button><button class="btn g" type="button" id="bib-close">Close</button></div>
+  <p class="small" id="bib-msg" role="status" style="margin:10px 0 0"></p>
+</dialog>
+
 <script src="media/manifest.js"></script>
-<script src="toy.js"></script>
-<script src="app.js"></script>
+<script src="extra_blind.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.B2D_MEDIA, CFG = window.B2D_CONFIG, Q = new URLSearchParams(location.search);
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+
+  /* ---------- links: real URLs open the resource; empty ones are plain "coming soon" text, never a dead link */
+  document.querySelectorAll("[data-link]").forEach(function (a) {
+    var url = CFG.links[a.getAttribute("data-link")] || "";
+    if (url) { a.href = url; a.target = "_blank"; a.rel = "noopener"; return; }
+    var s = el("span", a.className + " soon", a.textContent + " <em>coming soon</em>");
+    s.setAttribute("aria-disabled", "true");
+    a.replaceWith(s);
+  });
+  /* ---------- authors: from B2D_CONFIG; no line when the list is empty; superscripts only with several affiliations */
+  (function () {
+    var A = CFG.authors || [], F = CFG.affiliations || [], b = $("#byline"), multi = F.length > 1;
+    if (!A.length) return;
+    A.forEach(function (a, k) {
+      var n = el(a.url ? "a" : "span", "nm"); n.textContent = a.name;
+      if (a.url) { n.href = a.url; n.target = "_blank"; n.rel = "noopener"; }
+      if (multi && a.aff) n.appendChild(el("sup", null, String(a.aff)));
+      b.appendChild(n); if (k < A.length - 1) b.appendChild(document.createTextNode(", "));
+    });
+    if (F.length) { var f = el("span", "aff"); f.innerHTML = " &middot; "; f.appendChild(document.createTextNode(F.map(function (x, k) { return (multi ? (k + 1) + " " : "") + x; }).join(", "))); b.appendChild(f); }
+    b.hidden = false;
+  })();
+  /* ---------- a copy without the lab GPU (GitHub Pages, any static host): the Try buttons lead to the prerecorded examples */
+  if (!(window.B2D_DEMO || {}).endpoint) document.querySelectorAll("[data-static]").forEach(function (e) { e.textContent = e.getAttribute("data-static"); });
+  /* ---------- BibTeX: opens a dialog with a copy button */
+  var dlg = $("#bib-dlg");
+  $("#bib-txt").textContent = CFG.bibtex;
+  $("#bib-open").onclick = function () { $("#bib-msg").textContent = ""; dlg.showModal(); $("#bib-copy").focus(); };
+  $("#bib-close").onclick = function () { dlg.close(); };
+  $("#bib-copy").onclick = function () {
+    function done(ok) { $("#bib-msg").textContent = ok ? "Copied to the clipboard." : "Select the text above and copy it."; }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(CFG.bibtex).then(function () { done(true); }, function () { done(false); });
+    else { var r = document.createRange(); r.selectNodeContents($("#bib-txt")); var s = getSelection(); s.removeAllRanges(); s.addRange(r); var ok = false; try { ok = document.execCommand("copy"); } catch (e) {} done(ok); }
+  };
+
+  /* ---------- players: each viewer has its own clock with play/pause, restart and a time slider; every clip in it
+     plays the exposure in the same time, whatever its frame count. Reduced-motion visitors start paused. */
+  var PLAY = 1980, HOLD = 700, PLAYERS = [], FIX = Q.has("frame") ? +Q.get("frame") / 9 : null;
+  var REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var IC = { play: "<svg viewBox='0 0 16 16' aria-hidden='true'><path d='M4 2.5v11l9-5.5z' fill='currentColor'/></svg>",
+             pause: "<svg viewBox='0 0 16 16' aria-hidden='true'><path d='M4 2.5h3v11H4zM9 2.5h3v11H9z' fill='currentColor'/></svg>",
+             restart: "<svg viewBox='0 0 16 16' aria-hidden='true'><path d='M8 3a5 5 0 1 1-4.6 3H1.8A6.5 6.5 0 1 0 8 1.5V0L5 2.5 8 5z' fill='currentColor'/></svg>" };
+  function Player(host, name) {
+    var P = this; P.clips = []; P.ph = FIX != null ? FIX : 0; P.paused = REDUCED || FIX != null; P.t0 = performance.now();
+    var d = el("div", "pctl");
+    d.innerHTML = "<button type='button' class='pbtn' data-a='play'></button><button type='button' class='pbtn' data-a='restart' aria-label='Restart " + name + "'>" + IC.restart + "</button>" +
+                  "<input type='range' min='0' max='999' value='0' aria-label='Time within the exposure, " + name + "'><span class='pfr'></span>";
+    host.appendChild(d); P.ui = d; P.btn = $("[data-a=play]", d); P.rng = $("input", d); P.lab = $(".pfr", d); P.name = name;
+    P.btn.onclick = function () { P.toggle(); };
+    $("[data-a=restart]", d).onclick = function () { P.t0 = performance.now(); P.ph = 0; P.paused = false; P.sync(); };
+    P.rng.oninput = function () { P.paused = true; P.ph = Math.min(.9999, P.rng.value / 1000); P.sync(); };
+    P.sync(); PLAYERS.push(P);
+  }
+  Player.prototype.toggle = function () { if (this.paused) { this.paused = false; this.t0 = performance.now() - this.ph * PLAY; } else this.paused = true; this.sync(); };
+  Player.prototype.sync = function () { this.btn.innerHTML = this.paused ? IC.play : IC.pause; this.btn.setAttribute("aria-label", (this.paused ? "Play " : "Pause ") + this.name); };
+  function setClip(spr, clip, P) {
+    var rows = Math.ceil(clip.n / clip.cols);
+    spr.style.backgroundImage = "url(" + clip.src + ")";
+    spr.style.backgroundSize = (clip.cols * 100) + "% " + (rows * 100) + "%";
+    spr._c = clip; if (P && P.clips.indexOf(spr) < 0) P.clips.push(spr);
+  }
+  function tick(now) {
+    PLAYERS.forEach(function (P) {
+      if (!P.paused) P.ph = Math.min(.9999, Math.max(0, ((now - P.t0) % (PLAY + HOLD)) / PLAY));   // a restart can set t0 just after this frame's time
+      P.clips = P.clips.filter(function (s) { return s.isConnected && s._c; });
+      if (!P.ui.offsetParent) return;
+      var nmax = 1;
+      P.clips.forEach(function (s) {
+        var k = s._c, n = k.n, f = Math.min(n - 1, Math.floor(P.ph * n)), rows = Math.ceil(n / k.cols), c = f % k.cols, r = Math.floor(f / k.cols);
+        s.style.backgroundPosition = (k.cols > 1 ? c / (k.cols - 1) * 100 : 0) + "% " + (rows > 1 ? r / (rows - 1) * 100 : 0) + "%";
+        nmax = Math.max(nmax, n);
+      });
+      if (document.activeElement !== P.rng) P.rng.value = Math.round(P.ph * 1000);
+      var fr = "frame " + (Math.min(nmax - 1, Math.floor(P.ph * nmax)) + 1) + " / " + nmax;
+      if (P.lab.textContent !== fr) { P.lab.textContent = fr; P.rng.setAttribute("aria-valuetext", fr); }
+    });
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  function arrowsSVG(strokes) {
+    var s = "<defs><marker id='hd' viewBox='0 0 10 10' refX='6' refY='5' markerWidth='4' markerHeight='4' orient='auto'><path d='M0 0L10 5L0 10z' fill='context-stroke'/></marker></defs>";
+    (strokes || []).forEach(function (st) {
+      var p = st.pts.map(function (q) { return (q[0] * 1000).toFixed(1) + "," + (q[1] * 575).toFixed(1); }).join(" ");
+      s += "<polyline points='" + p + "' fill='none' stroke='" + (st.flipped ? "#00d0f5" : "#ffd23f") + "' stroke-width='7' stroke-linecap='round' stroke-linejoin='round' marker-end='url(#hd)'/>";
+    });
+    return s;
+  }
+  /* a figure: picture or clip (on player pl), optional arrows, caption with title and a right-hand note */
+  function fig(o) {
+    var f = el("figure", "fig"), p = el("div", "pane"), w = (o.clip || o.img).w, h = (o.clip || o.img).h;
+    p.style.aspectRatio = w + "/" + h;
+    if (o.img) { var i = el("div", "img"); i.style.backgroundImage = "url(" + o.img.src + ")"; p.appendChild(i); }
+    if (o.clip) { var s = el("div", "spr"); p.appendChild(s); setClip(s, o.clip, o.pl); }
+    if (o.strokes && o.strokes.length) { var sv = document.createElementNS("http://www.w3.org/2000/svg", "svg"); sv.setAttribute("class", "ar"); sv.setAttribute("viewBox", "0 0 1000 575"); sv.setAttribute("preserveAspectRatio", "none"); sv.innerHTML = arrowsSVG(o.strokes); p.appendChild(sv); }
+    if (o.tag) p.appendChild(el("span", "tag", o.tag));
+    p.setAttribute("role", "img"); p.setAttribute("aria-label", (o.title || o.tag || "") + (o.note ? ", " + o.note : ""));
+    f.appendChild(p);
+    if (o.title) { var c = el("figcaption"); c.appendChild(el("b", o.us ? "us" : "", o.title)); if (o.note) c.appendChild(el("span", o.rev ? "rev" : "", o.note)); f.appendChild(c); }
+    return f;
+  }
+  /* a group of toggle buttons; the selected one is exposed with aria-pressed */
+  function seg(box, items, on, cb, label) {
+    box.innerHTML = ""; box.setAttribute("role", "group"); if (label) box.setAttribute("aria-label", label);
+    items.forEach(function (lab, i) {
+      var b = el("button", null, lab); b.type = "button"; b.setAttribute("aria-pressed", String(i === on));
+      b.onclick = function () { [].forEach.call(box.children, function (x) { x.setAttribute("aria-pressed", "false"); }); b.setAttribute("aria-pressed", "true"); cb(i); };
+      box.appendChild(b);
+    });
+  }
+  /* a table; on phones, `groups` adds a selector that shows one group of columns next to the (sticky) method column */
+  function table(t, head, rows, groups, glabel) {
+    var h = "<thead><tr>" + head.map(function (x, i) { return "<th scope='col' data-c='" + i + "'>" + x + "</th>"; }).join("") + "</tr></thead><tbody>";
+    rows.forEach(function (r) {
+      if (r.sep) { h += "<tr class='sepr'><td colspan='" + head.length + "'>" + r.sep + "</td></tr>"; return; }
+      h += "<tr" + (r.us ? " class='us'" : "") + ">" + r.c.map(function (x, i) { return (i ? "<td" : "<th scope='row'") + " data-c='" + i + "'" + (r.best && r.best[i] ? " class='best'" : "") + ">" + x + (i ? "</td>" : "</th>"); }).join("") + "</tr>";
+    });
+    t.innerHTML = h + "</tbody>";
+    if (!groups) return;
+    var row = el("div", "ctl mrow tpick"), lab = el("span", "lab", glabel), box = el("div", "seg");
+    row.appendChild(lab); row.appendChild(box); t.closest(".tbl").before(row);
+    t.classList.add("picked");
+    function apply(g) { t.querySelectorAll("[data-c]").forEach(function (c) { var k = +c.getAttribute("data-c"); c.classList.toggle("hide-m", k > 0 && groups[g].cols.indexOf(k) < 0); }); }
+    seg(box, groups.map(function (g) { return g.label; }), 0, apply, glabel + " shown in the table"); apply(0);
+  }
+  var mm = function (v) { return v == null ? "not scored" : v.toFixed(2) + " px"; };
+
+  /* ---------- tabs; a jump lands its heading below the sticky header on desktop and phone */
+  var TABS = ["overview", "how", "results", "try"], built = {};
+  function jumpTo(id) {
+    var j = document.getElementById(id); if (!j) return;
+    var top = j.getBoundingClientRect().top + scrollY - $("header").offsetHeight - 16;
+    window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+  }
+  function show() {
+    var id = (location.hash || "#overview").slice(1); if (TABS.indexOf(id) < 0) id = "overview";
+    document.querySelectorAll("[data-tab]").forEach(function (d) { d.classList.toggle("on", d.getAttribute("data-tab") === id); });
+    document.querySelectorAll("nav a").forEach(function (a) { var on = a.getAttribute("href") === "#" + id; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    if (!built[id]) { built[id] = 1; BUILD[id](); }
+    if (window._jump) { var j = window._jump; window._jump = null; requestAnimationFrame(function () { jumpTo(j); }); }
+    else window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("[data-jump]").forEach(function (a) {
+    a.addEventListener("click", function (e) { window._jump = a.getAttribute("data-jump"); if (location.hash === a.getAttribute("href")) { e.preventDefault(); show(); } });
+  });
+  window.addEventListener("hashchange", show);
+
+  var BUILD = {
+    /* ----- overview: the crossing (X4K, paper Fig. 6) */
+    overview: function () {
+      var h = M.hero[0], order = ["No arrows", "Arrows as drawn", "Right arrow flipped"], names = { "No arrows": "No arrow", "Arrows as drawn": "With arrows", "Right arrow flipped": "Flip one arrow" };
+      var cmds = order.map(function (l) { return h.commands.filter(function (c) { return c.label === l; })[0]; }).filter(Boolean);
+      var P = new Player($("#ov-bar"), "the example");
+      $("#ov-in .img").style.backgroundImage = "url(" + h.input.src + ")";
+      function pick(i) { setClip($("#ov-out .spr"), cmds[i].clip, P); $("#ov-in svg").innerHTML = arrowsSVG(cmds[i].strokes); }
+      var i0 = Math.min(+(Q.get("cmd") || 0), cmds.length - 1);
+      seg($("#ov-seg"), cmds.map(function (c) { return names[c.label]; }), i0, pick, "Arrows"); pick(i0);
+    },
+
+    /* ----- how it works */
+    how: function () {
+      var h = M.hero.filter(function (x) { return x.id === "two-cars"; })[0], box = $("#how-dir"), P = new Player($("#how-dir-box"), "the two directions");
+      box.appendChild(fig({ img: h.input, tag: "Blurred photo", title: "The photo" }));
+      h.commands.forEach(function (c, i) { box.appendChild(fig({ clip: c.clip, pl: P, strokes: c.strokes, tag: "Our video", title: i ? "Arrow flipped" : "Arrows as drawn", note: i ? "the other direction" : "", us: true })); });
+      $("#how-dir-note").textContent = "I2-2000FPS test clip. Arrows drawn by one of the authors; the flipped arrow is cyan.";
+      var fb = $("#how-feat"), P2 = new Player($("#how-feat-box"), "the feature swap");
+      M.features.panels.forEach(function (p) { fb.appendChild(fig({ clip: p.clip, pl: P2, title: p.title, us: p.role === "ours", tag: p.role === "gt" ? "Real video" : "Rendered" })); });
+    },
+
+    /* ----- results */
+    results: function () {
+      /* strongest windows first */
+      var ORDER = [["rbi_Scene56_k06", "Night car (real blur)"], ["i2_00024", "Clock tower"], ["gopro_01001_test_GOPR0384_11_00_c734", "Busy street (GoPro)"],
+                   ["rbi_Scene51_k03", "Street (real blur)"], ["adobe_00100_720p_240fps_1_00177", "Adobe240"]];
+      var ALLB = M.blind.concat(window.B2D_EXTRA_BLIND || []);
+      var B = ORDER.map(function (o) { return ALLB.filter(function (w) { return w.window === o[0]; })[0]; });
+      var METH = [["tedla", "Tedla et al."], ["metr", "Motion-ETR"], ["jin", "Jin et al."], ["afb", "Animation from Blur"], ["i2v", "Deblur + I2V"]];
+      var st = { w: 0, m: 0 }, PB = new Player($("#bl-box"), "the comparison");
+      function panel(w, k) { return w.panels.filter(function (p) { return p.key === k; })[0]; }
+      function drawB() {
+        var w = B[st.w], g = $("#bl-grid"), o = panel(w, "ours"), m = panel(w, METH[st.m][0]), gt = panel(w, "gt");
+        g.innerHTML = "";
+        g.appendChild(fig({ img: w.input, tag: "Photo", title: "Blurred photo", note: w.set }));
+        g.appendChild(fig({ clip: o.clip, pl: PB, title: "Ours", note: (o.reversed ? "reversed · " : "") + mm(o.epe), rev: o.reversed, us: true }));
+        if (m) g.appendChild(fig({ clip: m.clip, pl: PB, title: m.title, note: (m.reversed ? "reversed · " : "") + mm(m.epe), rev: m.reversed }));
+        g.appendChild(fig({ clip: gt.clip, pl: PB, title: "Real motion", note: "ground truth" }));
+      }
+      seg($("#bl-win"), ORDER.map(function (o) { return o[1]; }), 0, function (i) { st.w = i; drawB(); }, "Photo");
+      seg($("#bl-meth"), METH.map(function (x) { return x[1]; }), 0, function (i) { st.m = i; drawB(); }, "Compare with");
+      drawB();
+      /* paper Table 1, EPE columns only (copied, not recomputed) */
+      table($("#t-main"), ["Motion error (px) ↓", "GoPro", "Adobe240", "I2-2000FPS", "Real blur (RBI)"], [
+        { c: ["Motion-ETR", "1.00", "1.55", "3.58", "2.20"] },
+        { c: ["Animation from Blur", "2.23", "2.35", "4.41", "4.14"] },
+        { c: ["Jin et al.", "1.61", "1.77", "3.83", "3.47"] },
+        { c: ["Tedla et al.", "1.10", "1.29", "2.22", "1.97"] },
+        { c: ["Deblur + I2V", "2.14", "2.24", "4.40", "3.20"] },
+        { c: ["Blur2Dynamics", "0.57", "0.69", "1.58", "1.09"], us: 1, best: [0, 1, 1, 1, 1] },
+        { sep: "With arrows, scored in the commanded order" },
+        { c: ["Blur2Dynamics + arrows", "0.46", "0.56", "1.43", "1.03"], us: 1 }
+      ], [{ label: "GoPro", cols: [1] }, { label: "Adobe240", cols: [2] }, { label: "I2-2000FPS", cols: [3] }, { label: "Real blur", cols: [4] }], "Benchmark");
+
+      /* arrow control: crossing (paper Fig. 6) */
+      var C = M.control, PC = new Player($("#ct-box"), "the arrow comparison");
+      function drawC(i) {
+        var c = C.commands[i], top = $("#ct-top"), bot = $("#ct-bot");
+        top.innerHTML = ""; bot.innerHTML = "";
+        top.appendChild(fig({ img: C.input, strokes: c.strokes, tag: "Photo + arrows", title: "Input", note: "same arrows for every method" }));
+        c.panels.forEach(function (p, j) { (j ? bot : top).appendChild(fig({ clip: p.clip, pl: PC, title: p.title, note: "track error " + p.err.toFixed(1) + " px", us: j === 0 })); });
+      }
+      seg($("#ct-cmd"), C.commands.map(function (c) { return c.label === "Right arrow flipped" ? "Flip one arrow" : "As drawn"; }), 0, drawC, "Arrows"); drawC(0);
+      table($("#t-ctrl"), ["Method", "Two objects: follows ↑", "Error (px) ↓", "One reversed: follows ↑", "Error (px) ↓"], [
+        { c: ["Wan-Move 14B", "58.3%", "4.58", "33.3%", "5.96"] },
+        { c: ["Tora", "35.0%", "4.63", "22.7%", "8.99"] },
+        { c: ["Go-with-the-Track", "93.3%", "1.75", "65.2%", "3.33"] },
+        { c: ["Animation from Blur", "83.3%", "1.85", "27.3%", "4.44"] },
+        { c: ["Blur2Dynamics", "96.7%", "1.27", "93.9%", "1.64"], us: 1, best: [0, 1, 1, 1, 1] }
+      ], [{ label: "Two objects", cols: [1, 2] }, { label: "One reversed", cols: [3, 4] }], "Test");
+
+      /* people */
+      var PE = M.people, ps = { w: 0, c: 0 }, PP = new Player($("#pp-box"), "the people's arrows");
+      function cmdNames(w) { return w.commands.map(function (c) { return c.label.replace("Arrow 1 reversed", "Flip one"); }); }
+      function drawP() {
+        var w = PE[ps.w], c = w.commands[ps.c], g = $("#pp-grid"); g.innerHTML = "";
+        g.appendChild(fig({ img: w.input, strokes: c.strokes, tag: "Photo + arrows", title: "Arrows", note: "drawn by " + w.by }));
+        g.appendChild(fig({ clip: c.hero, pl: PP, title: "Ours", us: true }));
+        g.appendChild(fig({ clip: w.gt, pl: PP, title: "Real motion", note: "ground truth" }));
+        $("#pp-note").textContent = w.set + " test clip. The flipped arrow is cyan.";
+      }
+      function cmdSeg() { seg($("#pp-cmd"), cmdNames(PE[ps.w]), 0, function (j) { ps.c = j; drawP(); }, "Arrows"); }
+      seg($("#pp-win"), PE.map(function (w, i) { return "Photo " + (i + 1); }), 0, function (i) { ps.w = i; ps.c = 0; cmdSeg(); drawP(); }, "Photo");
+      cmdSeg(); drawP();
+
+      /* frames */
+      var F = M.frames, PF = new Player($("#fr-box"), "the frame counts");
+      function drawF(i) {
+        var r = F.runs[i], g = $("#fr-grid"); g.innerHTML = "";
+        g.appendChild(fig({ img: F.input, tag: "Photo", title: "Blurred photo", note: "arrow as given to the model" }));
+        g.appendChild(fig({ clip: r.ours, pl: PF, title: "Ours", note: r.n + " frames", us: true }));
+        g.appendChild(fig({ clip: r.gt, pl: PF, title: "Real motion", note: r.n + " frames" }));
+      }
+      seg($("#fr-n"), F.runs.map(function (r) { return r.n + " frames"; }), 1, drawF, "Frames"); drawF(1);
+
+      /* limitations: highest-error windows and windows chosen by list position */
+      var MODES = [["Highest error", M.failures, "The three clips of each test set on which ours (no arrows) has the highest motion error, worst first."],
+                   ["Picked by list position", M.uncurated, "Six clips per test set, evenly spaced in the sorted test list, chosen before any output was looked at."]];
+      var sets = []; M.failures.forEach(function (f) { if (sets.indexOf(f.set) < 0) sets.push(f.set); });
+      var ls = { m: 0, s: 0, w: 0 }, NAMES = { gt: "Real motion", ours: "Ours", arrows: "Ours + arrows", tedla: "Tedla et al." }, PL = new Player($("#lm-box"), "the limitation samples");
+      function wins() { return MODES[ls.m][1].filter(function (w) { return w.set === sets[ls.s]; }); }
+      function drawL() {
+        var w = wins()[ls.w], g = $("#lm-grid"); g.innerHTML = "";
+        $("#lm-rule").textContent = MODES[ls.m][2];
+        if (!w) return;
+        w.panels.forEach(function (p) { g.appendChild(fig({ clip: p.clip, pl: PL, title: NAMES[p.key] || p.title, note: p.epe != null ? (p.reversed ? "reversed · " : "") + mm(p.epe) : "", rev: p.reversed, us: p.key === "ours" || p.key === "arrows" })); });
+      }
+      function winSeg() { ls.w = 0; seg($("#lm-win"), wins().map(function (w, i) { return String(i + 1); }), 0, function (i) { ls.w = i; drawL(); }, "Clip"); drawL(); }
+      seg($("#lm-mode"), MODES.map(function (m) { return m[0]; }), 0, function (i) { ls.m = i; winSeg(); }, "Show");
+      seg($("#lm-set"), sets.map(function (s) { return s.replace("RBI (real camera blur)", "Real blur"); }), 0, function (i) { ls.s = i; winSeg(); }, "Test set");
+      winSeg();
+    },
+
+    /* ----- try it. When demo-config.js gives an endpoint, Generate uploads the photo and the arrows, a GPU worker runs the paper's
+       system on it, and the page follows the job. A static copy has endpoint "" and says the live demo is not public.
+       Examples are prerecorded outputs. */
+    try: function () {
+      var EP = (window.B2D_DEMO || {}).endpoint || "", FW = 1280, FH = 736, MAXA = 4, MINPX = 12;
+      var pad = $("#tr-pad"), img = $("#tr-pad .img"), sv = $("#tr-pad svg"), box = $("#tr-out"), out = $("#tr-out .spr"), go = $("#tr-go");
+      var st = { arrows: [], ex: null, blob: null, url: null, job: null, timer: 0, busy: false, done: false, stale: false, t0: 0, phase: "" };
+      var PT = new Player($("#tr-pl"), "the result");
+      var HERO = M.hero.filter(function (h) { return h.id !== "gopro"; });
+      PT.ui.hidden = true;
+      function say(m, warn) { var s = $("#tr-status"); s.textContent = m || ""; s.classList.toggle("warn", !!warn); }
+      function tell(m) { var h = $("#tr-hint"); if (h.textContent !== m) h.textContent = m; }
+      function gpu() {
+        var line = $("#tr-gpu-line");
+        if (!EP) { line.setAttribute("data-s", "off"); $("#tr-gpu").textContent = "Live demo not open to the public yet"; return; }
+        fetch(EP + "/status", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (j) {
+          var w = j.worker || {};
+          line.setAttribute("data-s", w.state);
+          $("#tr-gpu").textContent = (w.mock ? "Test worker, no model: " : "") +
+            ({ ready: "GPU ready", busy: "GPU busy", loading: "Model loading on the GPU", off: "GPU offline" }[w.state] || w.state) +
+            (j.waiting ? " · " + j.waiting + " waiting" : "");
+        }, function () { line.setAttribute("data-s", "off"); $("#tr-gpu").textContent = "Server not reachable"; });
+      }
+      function hint() {
+        var h = $("#tr-hint"), n = st.arrows.length;
+        h.classList.toggle("stored", !!st.ex);
+        go.disabled = !EP || !st.blob || st.busy;
+        if (st.ex) { tell("Viewing a prerecorded example. Upload your own photo to generate a new result."); go.disabled = true; }
+        else if (st.busy) return;
+        else if (st.blob && !EP) tell("The live demo is not open to the public yet, so this page cannot make a video from your photo. The examples below are real outputs of the model.");
+        else if (st.blob && st.done && st.stale) tell("The arrows changed since this video. Press Generate video to run again.");
+        else if (st.blob && !st.done) tell("Ready: your photo with " + n + " arrow" + (n === 1 ? "" : "s") + " (arrows are optional).");
+        else if (!st.blob) tell("Choose or drop a photo to enable Generate.");
+      }
+      function chips() {
+        var b = $("#tr-alist"); b.innerHTML = ""; b.hidden = !st.blob || !st.arrows.length;
+        st.arrows.forEach(function (a, i) {
+          var c = el("span", "chip" + (a.flipped ? " flip" : "")); c.appendChild(document.createTextNode("Arrow " + (i + 1)));
+          var f = el("button", null, "⇄"); f.type = "button"; f.title = "Flip"; f.setAttribute("aria-label", "Flip arrow " + (i + 1)); f.disabled = st.busy;
+          f.onclick = function () { a.pts = [a.pts[1], a.pts[0]]; a.flipped = !a.flipped; changed(); };
+          var x = el("button", null, "×"); x.type = "button"; x.title = "Remove"; x.setAttribute("aria-label", "Remove arrow " + (i + 1)); x.disabled = st.busy;
+          x.onclick = function () { st.arrows.splice(i, 1); changed(); };
+          c.appendChild(f); c.appendChild(x); b.appendChild(c);
+        });
+      }
+      function redraw(extra) {
+        sv.innerHTML = arrowsSVG(st.arrows.concat(extra ? [extra] : []));
+        $("#tr-clear").disabled = !st.arrows.length || !st.blob || st.busy;
+        pad.classList.toggle("busy", st.busy);
+        chips(); hint();
+      }
+      function changed() { if (st.done) st.stale = true; redraw(); }
+      function setPhoto(src) { img.style.backgroundImage = "url(" + src + ")"; pad.classList.add("has"); }
+      function prog(f) {
+        var p = $("#tr-prog");
+        if (f == null) { p.hidden = true; return; }
+        p.hidden = false; p.firstElementChild.style.width = Math.round(100 * f) + "%"; p.setAttribute("aria-valuenow", String(Math.round(100 * f)));
+      }
+      function clearOut() {
+        out._c = null; out.style.backgroundImage = ""; $("#tr-wait").hidden = false; $("#tr-wait").textContent = "Your video appears here";
+        box.classList.remove("stored"); PT.ui.hidden = true; $("#tr-dl").hidden = true; prog(null);
+      }
+      function drop() { clearTimeout(st.timer); st.job = null; st.busy = false; st.phase = ""; }   // stop following a job (it still runs on the GPU)
+      function example(i) {
+        var h = HERO[i]; drop(); st.ex = h; st.blob = null; st.done = false; st.stale = false; setPhoto(h.input.src);
+        [].forEach.call($("#tr-thumbs").children, function (b, j) { b.setAttribute("aria-pressed", String(j === i)); });
+        $("#tr-cmd-row").hidden = false; $("#tr-badge").textContent = "Prerecorded example"; $("#tr-dl").hidden = true; prog(null);
+        function pickC(j) { var c = h.commands[j]; st.arrows = c.strokes.slice(); redraw(); setClip(out, c.clip, PT); $("#tr-wait").hidden = true; box.classList.add("stored"); PT.ui.hidden = false; }
+        seg($("#tr-cmd"), h.commands.map(function (c) { return c.label.replace("Arrow 1 reversed", "Flip one").replace("Right arrow flipped", "Flip one"); }), 0, pickC, "Arrows"); pickC(0);
+        say(h.title + ". " + h.note);
+      }
+      HERO.forEach(function (h, i) {
+        var b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", "false"); b.setAttribute("aria-label", "Example: " + h.title);
+        var im = el("img"); im.src = h.thumb.src; im.alt = ""; b.appendChild(im); b.onclick = function () { example(i); }; $("#tr-thumbs").appendChild(b);
+      });
+      function useFile(f) {
+        if (!f) return;
+        if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return say("Please choose a JPEG, PNG or WebP photo.", true);
+        if (f.size > 25 * 1048576) return say("This photo is larger than 25 MB. Please choose a smaller file.", true);
+        drop(); st.ex = null; st.blob = f; st.arrows = []; st.done = false; st.stale = false; clearOut(); $("#tr-cmd-row").hidden = true;
+        [].forEach.call($("#tr-thumbs").children, function (b) { b.setAttribute("aria-pressed", "false"); });
+        if (st.url) URL.revokeObjectURL(st.url);
+        st.url = URL.createObjectURL(f); setPhoto(st.url); redraw();
+        say("Drag on the photo from where an object was to where it went to draw an arrow (optional), then press Generate video.");
+      }
+      $("#tr-choose").onclick = function () { $("#tr-file").click(); };
+      $("#tr-file").onchange = function (e) { useFile(e.target.files[0]); e.target.value = ""; };
+      pad.addEventListener("dragover", function (e) { e.preventDefault(); });
+      pad.addEventListener("drop", function (e) { e.preventDefault(); useFile(e.dataTransfer.files[0]); });
+      /* draw: press where the object was, release where it went (coordinates are fractions of the 1280 x 736 crop the box shows) */
+      var a = null;
+      function pt(e) { var r = img.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; }
+      pad.addEventListener("pointerdown", function (e) {
+        if (!st.blob || st.busy) return;
+        e.preventDefault();
+        if (st.arrows.length >= MAXA) return say("Four arrows at most. Remove one to draw another.", true);
+        a = { pts: [pt(e)], flipped: false }; try { pad.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+      });
+      pad.addEventListener("pointermove", function (e) { if (!a) return; a.pts[1] = pt(e); redraw(a); });
+      pad.addEventListener("pointerup", function () {
+        if (!a) return;
+        var b = a; a = null;
+        if (b.pts[1] && Math.hypot((b.pts[1][0] - b.pts[0][0]) * FW, (b.pts[1][1] - b.pts[0][1]) * FH) >= MINPX) { st.arrows.push(b); changed(); } else redraw();
+      });
+      pad.addEventListener("pointercancel", function () { a = null; redraw(); });
+      $("#tr-clear").onclick = function () { st.arrows = []; changed(); };
+
+      /* run: upload, then follow the job's status through the server; a reply for a job the visitor has left is ignored */
+      function fail(id, msg) {
+        if (st.job !== id) return;
+        drop(); $("#tr-wait").hidden = false; $("#tr-wait").textContent = "No video"; prog(null);
+        redraw(); tell(msg); say(msg, true); gpu();   // after redraw, which would put "Ready" back
+      }
+      function done(id, s) {
+        if (st.job !== id) return;
+        var base = EP + "/job/" + id + "/", secs = Math.round((Date.now() - st.t0) / 1000);
+        drop(); st.done = true; st.stale = false; prog(null);
+        setClip(out, { src: base + "result.webp", n: s.sprite.n, cols: s.sprite.cols }, PT);
+        $("#tr-wait").hidden = true; $("#tr-badge").textContent = s.mock ? "Test pattern, not a model output" : "Your video"; box.classList.add("stored");
+        PT.ui.hidden = false; PT.t0 = performance.now(); PT.ph = 0; PT.paused = REDUCED; PT.sync();
+        setPhoto(base + "input.webp");                     // the image the model received
+        var dl = $("#tr-dl"); dl.href = base + "result.mkv"; dl.setAttribute("download", "blur2dynamics_" + id + ".mkv"); dl.hidden = !!s.mock;
+        redraw();
+        tell("Done in " + secs + " s: " + s.sprite.n + " frames, " + (s.n_strokes ? s.n_strokes + (s.n_strokes === 1 ? " arrow" : " arrows") : "no arrows") +
+             ". Flip or redraw an arrow and generate again to compare.");
+        say(s.arrows_dropped_short ? s.arrows_dropped_short + " arrow(s) shorter than 12 px were ignored." : "");
+        gpu();
+      }
+      function poll(id) {
+        fetch(EP + "/job/" + id, { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (s) {
+          if (st.job !== id) return;
+          if (s.state === "done") return done(id, s);
+          if (s.state === "failed" || s.error) return fail(id, "The run failed: " + (s.message || s.error || "unknown error") + ".");
+          if (s.state === "queued") {
+            tell(s.worker === "loading" ? "The model is loading on the GPU (about 10 minutes after a restart). Your photo is in the queue."
+               : s.worker === "off" ? "The GPU is offline right now. Your photo waits in the queue and runs when it is back."
+               : s.position > 1 ? "Waiting in the queue: position " + s.position + "." : "Next in line.");
+          } else if (s.state === "running") {
+            prog((s.step || 0) / (s.steps || 50));
+            tell("Generating on the GPU (about 35 s).");
+          }
+          st.timer = setTimeout(function () { poll(id); }, 1000);
+        }, function () { if (st.job === id) st.timer = setTimeout(function () { poll(id); }, 3000); });
+      }
+      go.onclick = function () {
+        if (!EP || !st.blob || st.busy) return;
+        var arrows = st.arrows.map(function (b) { return [b.pts[0][0], b.pts[0][1], b.pts[1][0], b.pts[1][1]].map(function (v) { return Math.round(v * 10000) / 10000; }); });
+        var me = "upload-" + Date.now();
+        drop(); st.job = me; st.busy = true; st.done = false; st.stale = false; st.t0 = Date.now();
+        clearOut(); $("#tr-wait").textContent = "Working…"; prog(0); redraw(); say("");
+        tell("Uploading the photo…");
+        fetch(EP + "/submit?seed=1&arrows=" + encodeURIComponent(JSON.stringify(arrows)), { method: "POST", body: st.blob, credentials: "same-origin" })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (res) {
+            if (st.job !== me) return;
+            if (!res.ok) throw new Error(res.j.error || "the upload was refused");
+            st.job = res.j.job; poll(st.job);
+          }).catch(function (e) { fail(me, "Could not start: " + (e.message || e) + "."); });
+      };
+      if (!EP) {                                         // public copy: say so before anyone uploads
+        $("#tr-sub").textContent = "Draw arrows on a blurred photo and see the video the model makes. The live demo runs on a GPU in our lab and is not open to the public yet; the examples below are real outputs of the model.";
+        $("#tr-fine").textContent = "On this page a photo you choose stays in your browser: nothing is uploaded.";
+      }
+      redraw(); gpu();
+      if (EP) setInterval(function () { if (pad.offsetParent && !st.busy) gpu(); }, 15000);
+      if (Q.has("ex")) example(+Q.get("ex"));
+    }
+  };
+  show();
+})();
+</script>
 </body>
 </html>
