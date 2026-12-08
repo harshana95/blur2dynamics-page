@@ -508,7 +508,10 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
   /* access code for the live demo: an invitation link carries it in the hash (#try&code=...), which browsers never send to the web host;
      it is kept on this device and taken out of the address bar */
   var DEMO = window.B2D_DEMO || {}, CODE = "";
-  try { CODE = localStorage.getItem("b2d_code") || ""; } catch (x) { /* storage off */ }
+  function cleanCode(v) {                                 // a pasted invitation link (or a line holding one) works as well as the bare code
+    v = String(v || "").trim(); var m = /code=([A-Za-z0-9_-]{8,64})/.exec(v); return m ? m[1] : v;
+  }
+  try { CODE = cleanCode(localStorage.getItem("b2d_code")); } catch (x) { /* storage off */ }
   (function () {
     var m = /[#&]code=([A-Za-z0-9_-]{8,64})/.exec(location.hash);
     if (!m) return;
@@ -948,7 +951,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
       if (NEED) {                                        // public page with the GPU: by invitation
         var ci = $("#tr-code"); $("#tr-coderow").hidden = false; ci.value = CODE;
         ci.oninput = function () {
-          CODE = ci.value.trim();
+          CODE = cleanCode(ci.value); if (CODE !== ci.value) ci.value = CODE;
           try { if (CODE) localStorage.setItem("b2d_code", CODE); else localStorage.removeItem("b2d_code"); } catch (x) { /* storage off */ }
           hint();
         };
