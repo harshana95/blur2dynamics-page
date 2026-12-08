@@ -447,7 +447,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
 <div data-tab="try">
   <section class="ph">
     <h1>Try it on your photo</h1>
-    <p class="sub" id="tr-sub" style="margin-bottom:0">Upload a blurred photo, drag to draw arrows if you like, and get a video in about 35 seconds.</p>
+    <p class="sub" id="tr-sub" style="margin-bottom:0">Upload a blurred photo or pick an example, drag to draw arrows if you like, and get a video in about 35 seconds.</p>
   </section>
   <div class="card-box" style="margin-top:36px">
     <div class="try">
@@ -470,7 +470,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
         <div id="tr-pl"></div>
         <div class="coderow" id="tr-coderow" hidden><label for="tr-code">Access code</label><input id="tr-code" type="password" autocomplete="off" spellcheck="false" placeholder="from your invitation link"><button class="linkbtn" type="button" id="tr-code-forget">Forget</button></div>
         <div class="gorow">
-          <span class="hint" id="tr-hint" aria-live="polite">Choose or drop a photo to enable Generate.</span>
+          <span class="hint" id="tr-hint" aria-live="polite">Choose or drop a photo, or pick an example below, to enable Generate.</span>
           <button class="btn p" type="button" id="tr-go" disabled aria-describedby="tr-hint">Generate video</button>
         </div>
         <p class="gpuline" id="tr-gpu-line" data-s="off"><i aria-hidden="true"></i><span id="tr-gpu">Checking the GPU&hellip;</span></p>
@@ -478,7 +478,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
       </div>
     </div>
     <p class="status" id="tr-status" role="status"></p>
-    <div style="margin-top:14px"><div class="ctl"><span class="lab">Examples</span><span class="small">prerecorded results of the paper's system</span></div><div class="thumbs" id="tr-thumbs" role="group" aria-label="Examples"></div></div>
+    <div style="margin-top:14px"><div class="ctl"><span class="lab">Examples</span><span class="small">click one to open it above with the model's prerecorded result, then change its arrows</span></div><div class="thumbs" id="tr-thumbs" role="group" aria-label="Examples"></div></div>
   </div>
   <p class="fine" id="tr-fine" style="text-align:center;margin:18px auto 0">One photo at a time on one GPU in our lab. Your photo is used only for this run and deleted within 24 hours.</p>
 </div>
@@ -785,11 +785,15 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
 
     /* ----- try it. When demo-config.js gives an endpoint, Generate uploads the photo and the arrows, a GPU worker runs the paper's
        system on it, and the page follows the job. A static copy has endpoint "" and says the live demo is not public.
-       Examples are prerecorded outputs. */
+       An example opens in the editor with its prerecorded result and arrows; the arrows can be changed and the example photo
+       generated like an upload. */
     try: function () {
       var EP = DEMO.endpoint || "", NEED = !!(EP && DEMO.code), FW = 1280, FH = 736, MAXA = 4, MINPX = 12;   // NEED: generating needs an access code
       var pad = $("#tr-pad"), img = $("#tr-pad .img"), sv = $("#tr-pad svg"), box = $("#tr-out"), out = $("#tr-out .spr"), go = $("#tr-go");
-      var st = { arrows: [], ex: null, blob: null, url: null, job: null, timer: 0, busy: false, done: false, stale: false, t0: 0, phase: "" };
+      // ex: the example whose photo is in the editor (blob null); rec: the output shows that example's prerecorded video
+      var st = { arrows: [], ex: null, blob: null, url: null, job: null, timer: 0, busy: false, done: false, stale: false, rec: false, t0: 0, phase: "" };
+      function has() { return !!(st.blob || st.ex); }
+      function pressCmd(j) { [].forEach.call($("#tr-cmd").children, function (b, k) { b.setAttribute("aria-pressed", String(k === j)); }); }
       var PT = new Player($("#tr-pl"), "the result");
       var HERO = M.hero.filter(function (h) { return h.id !== "gopro"; });
       PT.ui.hidden = true;
@@ -807,19 +811,22 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
         }, function () { line.setAttribute("data-s", "off"); $("#tr-gpu").textContent = "Server not reachable"; });
       }
       function hint() {
-        var h = $("#tr-hint"), n = st.arrows.length;
-        h.classList.toggle("stored", !!st.ex);
-        go.disabled = !EP || !st.blob || st.busy || (NEED && !CODE);
-        if (st.ex) { tell("Viewing a prerecorded example. Upload your own photo to generate a new result."); go.disabled = true; }
-        else if (st.busy) return;
-        else if (st.blob && NEED && !CODE) tell("Enter your access code to generate. The live demo is by invitation for now; the examples below are real outputs of the model.");
-        else if (st.blob && !EP) tell("The live demo is not open to the public yet, so this page cannot make a video from your photo. The examples below are real outputs of the model.");
-        else if (st.blob && st.done && st.stale) tell("The arrows changed since this video. Press Generate video to run again.");
-        else if (st.blob && !st.done) tell("Ready: your photo with " + n + " arrow" + (n === 1 ? "" : "s") + " (arrows are optional).");
-        else if (!st.blob) tell("Choose or drop a photo to enable Generate.");
+        var h = $("#tr-hint"), n = st.arrows.length, rec = st.rec && !st.stale, NOPUB = "The live demo is not open to the public yet, so this page cannot make ";
+        h.classList.toggle("stored", rec);
+        go.disabled = !EP || !has() || st.busy || (NEED && !CODE);
+        if (st.busy) return;
+        else if (rec) tell("Prerecorded result for these arrows. " + (!EP ? NOPUB + "a video with new arrows; the buttons under the photo show the recorded ones."
+                           : NEED && !CODE ? "Enter your access code to make a video with your own arrows." : "Draw, flip or remove arrows, then press Generate video to make your own."));
+        else if (has() && NEED && !CODE) tell("Enter your access code to generate. The live demo is by invitation for now; the examples below are real outputs of the model.");
+        else if (has() && !EP) tell(st.ex ? NOPUB + "a video with new arrows; the buttons under the photo show the recorded ones."
+                                         : NOPUB + "a video from your photo. The examples below are real outputs of the model.");
+        else if (has() && st.done && st.stale) tell(st.rec ? "The arrows changed, so the prerecorded video no longer matches them. Press Generate video to make one with your arrows."
+                                                         : "The arrows changed since this video. Press Generate video to run again.");
+        else if (has() && !st.done) tell("Ready: " + (st.ex ? "the example photo" : "your photo") + " with " + n + " arrow" + (n === 1 ? "" : "s") + " (arrows are optional).");
+        else if (!has()) tell("Choose or drop a photo, or pick an example below, to enable Generate.");
       }
       function chips() {
-        var b = $("#tr-alist"); b.innerHTML = ""; b.hidden = !st.blob || !st.arrows.length;
+        var b = $("#tr-alist"); b.innerHTML = ""; b.hidden = !has() || !st.arrows.length;
         st.arrows.forEach(function (a, i) {
           var c = el("span", "chip" + (a.flipped ? " flip" : "")); c.appendChild(document.createTextNode("Arrow " + (i + 1)));
           var f = el("button", null, "⇄"); f.type = "button"; f.title = "Flip"; f.setAttribute("aria-label", "Flip arrow " + (i + 1)); f.disabled = st.busy;
@@ -831,11 +838,12 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
       }
       function redraw(extra) {
         sv.innerHTML = arrowsSVG(st.arrows.concat(extra ? [extra] : []));
-        $("#tr-clear").disabled = !st.arrows.length || !st.blob || st.busy;
+        $("#tr-clear").disabled = !st.arrows.length || !has() || st.busy;
+        [].forEach.call($("#tr-cmd").children, function (b) { b.disabled = st.busy; });
         pad.classList.toggle("busy", st.busy);
         chips(); hint();
       }
-      function changed() { if (st.done) st.stale = true; redraw(); }
+      function changed() { if (st.done) st.stale = true; pressCmd(-1); redraw(); }   // edited arrows match no recorded set any more
       function setPhoto(src) { img.style.backgroundImage = "url(" + src + ")"; pad.classList.add("has"); }
       function prog(f) {
         var p = $("#tr-prog");
@@ -844,14 +852,20 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
       }
       function clearOut() {
         out._c = null; out.style.backgroundImage = ""; $("#tr-wait").hidden = false; $("#tr-wait").textContent = "Your video appears here";
-        box.classList.remove("stored"); PT.ui.hidden = true; $("#tr-dl").hidden = true; prog(null);
+        box.classList.remove("stored"); PT.ui.hidden = true; $("#tr-dl").hidden = true; prog(null); st.rec = false;
       }
       function drop() { clearTimeout(st.timer); st.job = null; st.busy = false; st.phase = ""; }   // stop following a job (it still runs on the GPU)
       function example(i) {
-        var h = HERO[i]; drop(); st.ex = h; st.blob = null; st.done = false; st.stale = false; setPhoto(h.input.src);
+        var h = HERO[i]; drop(); st.ex = h; st.blob = null; setPhoto(h.input.src);
         [].forEach.call($("#tr-thumbs").children, function (b, j) { b.setAttribute("aria-pressed", String(j === i)); });
-        $("#tr-cmd-row").hidden = false; $("#tr-badge").textContent = "Prerecorded example"; $("#tr-dl").hidden = true; prog(null);
-        function pickC(j) { var c = h.commands[j]; st.arrows = c.strokes.slice(); redraw(); setClip(out, c.clip, PT); $("#tr-wait").hidden = true; box.classList.add("stored"); PT.ui.hidden = false; }
+        $("#tr-cmd-row").hidden = false; prog(null);
+        function pickC(j) {                               // a recorded set: its arrows (start to end, as the demo draws them) and its video
+          var c = h.commands[j];
+          st.arrows = c.strokes.map(function (s) { return { pts: [s.pts[0].slice(), s.pts[s.pts.length - 1].slice()], flipped: !!s.flipped }; });
+          st.done = true; st.stale = false; st.rec = true;
+          setClip(out, c.clip, PT); $("#tr-badge").textContent = "Prerecorded example"; $("#tr-wait").hidden = true; box.classList.add("stored");
+          PT.ui.hidden = false; $("#tr-dl").hidden = true; redraw();
+        }
         seg($("#tr-cmd"), h.commands.map(function (c) { return c.label.replace("Arrow 1 reversed", "Flip one").replace("Right arrow flipped", "Flip one"); }), 0, pickC, "Arrows"); pickC(0);
         say(h.title + ". " + h.note);
       }
@@ -877,7 +891,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
       var a = null;
       function pt(e) { var r = img.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; }
       pad.addEventListener("pointerdown", function (e) {
-        if (!st.blob || st.busy) return;
+        if (!has() || st.busy) return;
         e.preventDefault();
         if (st.arrows.length >= MAXA) return say("Four arrows at most. Remove one to draw another.", true);
         a = { pts: [pt(e)], flipped: false }; try { pad.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
@@ -929,16 +943,21 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
         }, function () { if (st.job === id) st.timer = setTimeout(function () { poll(id); }, 3000); });
       }
       go.onclick = function () {
-        if (!EP || !st.blob || st.busy || (NEED && !CODE)) return;
+        if (!EP || !has() || st.busy || (NEED && !CODE)) return;
         var arrows = st.arrows.map(function (b) { return [b.pts[0][0], b.pts[0][1], b.pts[1][0], b.pts[1][1]].map(function (v) { return Math.round(v * 10000) / 10000; }); });
-        var me = "upload-" + Date.now();
+        var me = "upload-" + Date.now(), blob = st.blob, ex = st.ex;
         drop(); st.job = me; st.busy = true; st.done = false; st.stale = false; st.t0 = Date.now();
-        clearOut(); $("#tr-wait").textContent = "Working…"; prog(0); redraw(); say("");
+        clearOut(); pressCmd(-1); $("#tr-wait").textContent = "Working…"; prog(0); redraw(); say("");
         tell("Uploading the photo…");
-        fetch(EP + "/submit?seed=1&arrows=" + encodeURIComponent(JSON.stringify(arrows)), { method: "POST", body: st.blob, credentials: "same-origin", headers: NEED ? { "X-B2D-Code": CODE } : {} })
-          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        (blob ? Promise.resolve(blob) : fetch(ex.input.src).then(function (r) {      // an example: its photo as the page shows it
+          if (!r.ok) throw new Error("the example photo could not be loaded"); return r.blob(); }))
+          .then(function (body) {
+            if (st.job !== me) return null;
+            return fetch(EP + "/submit?seed=1&arrows=" + encodeURIComponent(JSON.stringify(arrows)), { method: "POST", body: body, credentials: "same-origin", headers: NEED ? { "X-B2D-Code": CODE } : {} });
+          })
+          .then(function (r) { return r && r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
           .then(function (res) {
-            if (st.job !== me) return;
+            if (!res || st.job !== me) return;
             if (!res.ok) throw new Error(res.j.error || "the upload was refused");
             st.job = res.j.job; poll(st.job);
           }).catch(function (e) {                         // a TypeError is the network: the demo server or its tunnel is down
