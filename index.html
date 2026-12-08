@@ -178,6 +178,9 @@ td.best{color:var(--good);font-weight:800}
 .gpuline[data-s=ready] i{background:var(--good)}.gpuline[data-s=busy] i,.gpuline[data-s=loading] i{background:var(--warn)}
 .dl{display:inline-block;margin:10px 0 0;font-size:14px;font-weight:600;color:var(--acc)}
 .gorow{display:flex;align-items:center;gap:14px;margin:14px 0 0;flex-wrap:wrap;justify-content:flex-end}
+.coderow{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.coderow input{flex:1 1 150px;min-width:0;min-height:40px;font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+.coderow .linkbtn{color:var(--mute);text-decoration:underline;text-underline-offset:3px;min-height:40px;padding:0 6px}
 .hint{font-size:14px;color:var(--mute);flex:1 1 200px;min-width:0}
 .hint.stored{color:var(--fg);font-weight:500}
 .thumbs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
@@ -464,6 +467,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
       <div>
         <div class="out" id="tr-out"><div class="spr"></div><span class="badge" id="tr-badge">Prerecorded example</span><span id="tr-wait">Your video appears here</span><div class="prog" id="tr-prog" role="progressbar" aria-label="Generating" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><i></i></div></div>
         <div id="tr-pl"></div>
+        <div class="coderow" id="tr-coderow" hidden><label for="tr-code">Access code</label><input id="tr-code" type="password" autocomplete="off" spellcheck="false" placeholder="from your invitation link"><button class="linkbtn" type="button" id="tr-code-forget">Forget</button></div>
         <div class="gorow">
           <span class="hint" id="tr-hint" aria-live="polite">Choose or drop a photo to enable Generate.</span>
           <button class="btn p" type="button" id="tr-go" disabled aria-describedby="tr-hint">Generate video</button>
@@ -501,6 +505,17 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
 (function () {
   "use strict";
   var M = window.B2D_MEDIA, CFG = window.B2D_CONFIG, Q = new URLSearchParams(location.search);
+  /* access code for the live demo: an invitation link carries it in the hash (#try&code=...), which browsers never send to the web host;
+     it is kept on this device and taken out of the address bar */
+  var DEMO = window.B2D_DEMO || {}, CODE = "";
+  try { CODE = localStorage.getItem("b2d_code") || ""; } catch (x) { /* storage off */ }
+  (function () {
+    var m = /[#&]code=([A-Za-z0-9_-]{8,64})/.exec(location.hash);
+    if (!m) return;
+    CODE = m[1]; try { localStorage.setItem("b2d_code", CODE); } catch (x) { /* storage off */ }
+    var h = location.hash.replace(/[#&]code=[A-Za-z0-9_-]+/, "");
+    try { history.replaceState(null, "", location.pathname + location.search + (h.length > 1 ? h : "#try")); } catch (x) { location.hash = "try"; }
+  })();
   var $ = function (s, r) { return (r || document).querySelector(s); };
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 
@@ -526,7 +541,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
     b.hidden = false;
   })();
   /* ---------- a copy without the lab GPU (GitHub Pages, any static host): the Try buttons lead to the prerecorded examples */
-  if (!(window.B2D_DEMO || {}).endpoint) document.querySelectorAll("[data-static]").forEach(function (e) { e.textContent = e.getAttribute("data-static"); });
+  if (!DEMO.endpoint || (DEMO.code && !CODE)) document.querySelectorAll("[data-static]").forEach(function (e) { e.textContent = e.getAttribute("data-static"); });
   /* ---------- BibTeX: opens a dialog with a copy button */
   var dlg = $("#bib-dlg");
   $("#bib-txt").textContent = CFG.bibtex;
@@ -768,7 +783,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
        system on it, and the page follows the job. A static copy has endpoint "" and says the live demo is not public.
        Examples are prerecorded outputs. */
     try: function () {
-      var EP = (window.B2D_DEMO || {}).endpoint || "", FW = 1280, FH = 736, MAXA = 4, MINPX = 12;
+      var EP = DEMO.endpoint || "", NEED = !!(EP && DEMO.code), FW = 1280, FH = 736, MAXA = 4, MINPX = 12;   // NEED: generating needs an access code
       var pad = $("#tr-pad"), img = $("#tr-pad .img"), sv = $("#tr-pad svg"), box = $("#tr-out"), out = $("#tr-out .spr"), go = $("#tr-go");
       var st = { arrows: [], ex: null, blob: null, url: null, job: null, timer: 0, busy: false, done: false, stale: false, t0: 0, phase: "" };
       var PT = new Player($("#tr-pl"), "the result");
@@ -790,9 +805,10 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
       function hint() {
         var h = $("#tr-hint"), n = st.arrows.length;
         h.classList.toggle("stored", !!st.ex);
-        go.disabled = !EP || !st.blob || st.busy;
+        go.disabled = !EP || !st.blob || st.busy || (NEED && !CODE);
         if (st.ex) { tell("Viewing a prerecorded example. Upload your own photo to generate a new result."); go.disabled = true; }
         else if (st.busy) return;
+        else if (st.blob && NEED && !CODE) tell("Enter your access code to generate. The live demo is by invitation for now; the examples below are real outputs of the model.");
         else if (st.blob && !EP) tell("The live demo is not open to the public yet, so this page cannot make a video from your photo. The examples below are real outputs of the model.");
         else if (st.blob && st.done && st.stale) tell("The arrows changed since this video. Press Generate video to run again.");
         else if (st.blob && !st.done) tell("Ready: your photo with " + n + " arrow" + (n === 1 ? "" : "s") + " (arrows are optional).");
@@ -909,23 +925,35 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
         }, function () { if (st.job === id) st.timer = setTimeout(function () { poll(id); }, 3000); });
       }
       go.onclick = function () {
-        if (!EP || !st.blob || st.busy) return;
+        if (!EP || !st.blob || st.busy || (NEED && !CODE)) return;
         var arrows = st.arrows.map(function (b) { return [b.pts[0][0], b.pts[0][1], b.pts[1][0], b.pts[1][1]].map(function (v) { return Math.round(v * 10000) / 10000; }); });
         var me = "upload-" + Date.now();
         drop(); st.job = me; st.busy = true; st.done = false; st.stale = false; st.t0 = Date.now();
         clearOut(); $("#tr-wait").textContent = "Working…"; prog(0); redraw(); say("");
         tell("Uploading the photo…");
-        fetch(EP + "/submit?seed=1&arrows=" + encodeURIComponent(JSON.stringify(arrows)), { method: "POST", body: st.blob, credentials: "same-origin" })
+        fetch(EP + "/submit?seed=1&arrows=" + encodeURIComponent(JSON.stringify(arrows)), { method: "POST", body: st.blob, credentials: "same-origin", headers: NEED ? { "X-B2D-Code": CODE } : {} })
           .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
           .then(function (res) {
             if (st.job !== me) return;
             if (!res.ok) throw new Error(res.j.error || "the upload was refused");
             st.job = res.j.job; poll(st.job);
-          }).catch(function (e) { fail(me, "Could not start: " + (e.message || e) + "."); });
+          }).catch(function (e) {                         // a TypeError is the network: the demo server or its tunnel is down
+            fail(me, "Could not start: " + (e instanceof TypeError ? "the demo server is not reachable right now; please try again later" : (e.message || e)) + ".");
+          });
       };
       if (!EP) {                                         // public copy: say so before anyone uploads
         $("#tr-sub").textContent = "Draw arrows on a blurred photo and see the video the model makes. The live demo runs on a GPU in our lab and is not open to the public yet; the examples below are real outputs of the model.";
         $("#tr-fine").textContent = "On this page a photo you choose stays in your browser: nothing is uploaded.";
+      }
+      if (NEED) {                                        // public page with the GPU: by invitation
+        var ci = $("#tr-code"); $("#tr-coderow").hidden = false; ci.value = CODE;
+        ci.oninput = function () {
+          CODE = ci.value.trim();
+          try { if (CODE) localStorage.setItem("b2d_code", CODE); else localStorage.removeItem("b2d_code"); } catch (x) { /* storage off */ }
+          hint();
+        };
+        $("#tr-code-forget").onclick = function () { ci.value = ""; ci.oninput(); };
+        $("#tr-fine").textContent = "One photo at a time on one GPU in our lab, by invitation (access code) for now. Your photo is used only for this run and deleted within 24 hours.";
       }
       redraw(); gpu();
       if (EP) setInterval(function () { if (pad.offsetParent && !st.busy) gpu(); }, 15000);
