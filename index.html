@@ -35,6 +35,7 @@ header .wrap{display:flex;align-items:center;gap:28px;height:64px}
 .topnav a{color:var(--mute);text-decoration:none;font-weight:500;font-size:15px;padding:10px 14px;border-radius:999px}
 .topnav a.on{color:var(--fg);background:var(--soft)}
 .cta-s{background:var(--fg);color:var(--bg);text-decoration:none;font-weight:600;font-size:14px;padding:10px 16px;border-radius:999px;white-space:nowrap}
+.cta-s.on{outline:2px solid var(--acc);outline-offset:2px}   /* on desktop this button is the Try tab's link (phones keep Try it in the tab bar) */
 .tabbar{display:none}
 [data-tab]{display:none}
 [data-tab].on{display:block}
@@ -251,7 +252,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
 <header>
   <div class="wrap">
     <a class="brand" href="#overview">Blur<b>2</b>Dynamics</a>
-    <nav class="topnav" aria-label="Sections"><a href="#overview">Overview</a><a href="#how">How it works</a><a href="#results">Results</a><a href="#try">Try it</a></nav>
+    <nav class="topnav" aria-label="Sections"><a href="#overview">Overview</a><a href="#how">How it works</a><a href="#results">Results</a></nav>
     <a class="cta-s" href="#try" data-static="Try the examples">Try your photo</a>
   </div>
   <nav class="tabbar" aria-label="Sections"><a href="#overview">Overview</a><a href="#how">How it works</a><a href="#results">Results</a><a href="#try">Try it</a></nav>
@@ -658,7 +659,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
   function show() {
     var id = (location.hash || "#overview").slice(1); if (TABS.indexOf(id) < 0) id = "overview";
     document.querySelectorAll("[data-tab]").forEach(function (d) { d.classList.toggle("on", d.getAttribute("data-tab") === id); });
-    document.querySelectorAll("nav a").forEach(function (a) { var on = a.getAttribute("href") === "#" + id; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    document.querySelectorAll("nav a, a.cta-s").forEach(function (a) { var on = a.getAttribute("href") === "#" + id; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     if (!built[id]) { built[id] = 1; BUILD[id](); }
     if (window._jump) { var j = window._jump; window._jump = null; requestAnimationFrame(function () { jumpTo(j); }); }
     else window.scrollTo(0, 0);
