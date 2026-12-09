@@ -364,33 +364,33 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
 
   <section class="sec" style="margin-top:40px">
     <h2>From the photo alone</h2>
-    <p class="lead">No arrows. Lowest motion error of the tested methods on all four benchmarks below, with competitive image quality.</p>
+    <p class="lead">No arrows. The lowest motion error on all four benchmarks.</p>
     <div class="card-box" id="bl-box">
       <div class="ctl"><span class="lab" id="bl-win-l">Photo</span><div class="seg" id="bl-win"></div></div>
       <div class="ctl"><span class="lab" id="bl-meth-l">Compare with</span><div class="seg" id="bl-meth"></div></div>
       <div class="grid g4" id="bl-grid"></div>
     </div>
     <div id="t-main-box"><div class="tbl"><table id="t-main"></table></div></div>
-    <p class="fine">Motion error: optical-flow end-point error in pixels, lower is better. Without arrows a method cannot know which way time ran, so it is scored in the better of the two orders (marked <span class="rev">reversed</span> in the viewer when that is the reversed order). With arrows it is scored in the commanded order. Image quality scores (PSNR, LPIPS) are in the paper.</p>
+    <p class="fine">Optical-flow end-point error in pixels. Without arrows the direction of time is unknown, so each method is scored in its better order (<span class="rev">reversed</span> when that is the reversed one). PSNR and LPIPS are in the paper.</p>
   </section>
 
   <section class="sec">
     <h2>With arrows</h2>
-    <p class="lead">Each method gets the same photo and the same arrows. Flip one arrow and only that object reverses.</p>
+    <p class="lead">Same photo and arrows for every method. Flip one arrow and only that object reverses.</p>
     <div class="card-box" id="ct-box">
       <div class="ctl"><span class="lab">Arrows</span><div class="seg" id="ct-cmd"></div></div>
       <div class="grid g2" id="ct-top"></div>
       <div class="grid g3" id="ct-bot" style="margin-top:14px"></div>
     </div>
     <div id="t-ctrl-box"><div class="tbl"><table id="t-ctrl"></table></div></div>
-    <p class="fine">Real held-out clips (paper Table 2). Two objects with opposite arrows: 30 clips, 60 commands. One region reversed against the rest: 66 trials. Follows: every commanded part moves the commanded way. Error: track error in pixels. The other methods receive the arrows as point tracks.</p>
+    <p class="fine">Held-out real clips. Two objects with opposite arrows: 30 clips, 60 commands; one region reversed: 66 trials. Follows: every commanded part moves the commanded way. Other methods get the arrows as point tracks.</p>
   </section>
 
   <section class="sec">
     <h2>Arrows drawn by people</h2>
     <div class="stats">
       <div class="stat"><b>93%</b><span>of freely drawn arrows followed (9 people, 16 photos)</span></div>
-      <div class="stat"><b>75% <small>vs 51%</small></b><span>reverse just the cued object when one arrow is flipped (Tora: 51%)</span></div>
+      <div class="stat"><b>75%</b><span>flip one arrow and only that object reverses (Tora: 51%)</span></div>
     </div>
     <div class="card-box" id="pp-box">
       <div class="ctl"><span class="lab">Photo</span><div class="seg" id="pp-win"></div></div>
@@ -402,21 +402,21 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
 
   <section class="sec">
     <h2>5, 9 or 17 frames</h2>
-    <p class="lead">The same photo, rendered at 5, 9 or 17 frames. No retraining.</p>
+    <p class="lead">One photo, three lengths, no retraining.</p>
     <div class="card-box" id="fr-box">
       <div class="ctl"><span class="lab">Frames</span><div class="seg" id="fr-n"></div></div>
       <div class="grid g3" id="fr-grid"></div>
     </div>
-    <p class="fine">These three lengths are the ones tested. The model reads the photo 4, 8 or 16 times and renders one more frame than it reads.</p>
+    <p class="fine">Only these three lengths were tested.</p>
   </section>
 
   <section class="sec" id="limits">
     <h2>Limitations</h2>
     <p class="lead">Where it fails, and samples nobody picked.</p>
     <div class="lim">
-      <div><b>Very long streaks</b><span>With very large motion, reading the motion fails first; the renderer still works with the true features.</span></div>
-      <div><b>Small objects</b><span>Small moving objects can be missed.</span></div>
-      <div><b>A wrong arrow is obeyed</b><span>A deliberately wrong arrow can force unrealistic motion.</span></div>
+      <div><b>Very long streaks</b><span>Reading the motion fails first; the renderer still works with the true features.</span></div>
+      <div><b>Small objects</b><span>Can be missed.</span></div>
+      <div><b>Wrong arrows are obeyed</b><span>Even into unrealistic motion.</span></div>
     </div>
     <div class="card-box" id="lm-box">
       <div class="ctl"><span class="lab">Show</span><div class="seg" id="lm-mode"></div></div>
@@ -692,7 +692,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
         g.appendChild(fig({ img: w.input, tag: "Photo", title: "Blurred photo", note: w.set }));
         g.appendChild(fig({ clip: o.clip, pl: PB, title: "Ours", note: (o.reversed ? "reversed · " : "") + mm(o.epe), rev: o.reversed, us: true }));
         if (m) g.appendChild(fig({ clip: m.clip, pl: PB, title: m.title, note: (m.reversed ? "reversed · " : "") + mm(m.epe), rev: m.reversed }));
-        g.appendChild(fig({ clip: gt.clip, pl: PB, title: "Real motion", note: "ground truth" }));
+        g.appendChild(fig({ clip: gt.clip, pl: PB, title: "Real motion" }));
       }
       seg($("#bl-win"), ORDER.map(function (o) { return o[1]; }), 0, function (i) { st.w = i; drawB(); }, "Photo");
       seg($("#bl-meth"), METH.map(function (x) { return x[1]; }), 0, function (i) { st.m = i; drawB(); }, "Compare with");
@@ -705,7 +705,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
         { c: ["Tedla et al.", "1.10", "1.29", "2.22", "1.97"] },
         { c: ["Deblur + I2V", "2.14", "2.24", "4.40", "3.20"] },
         { c: ["Blur2Dynamics", "0.57", "0.69", "1.58", "1.09"], us: 1, best: [0, 1, 1, 1, 1] },
-        { sep: "With arrows, scored in the commanded order" },
+        { sep: "With arrows (commanded order)" },
         { c: ["Blur2Dynamics + arrows", "0.46", "0.56", "1.43", "1.03"], us: 1 }
       ], [{ label: "GoPro", cols: [1] }, { label: "Adobe240", cols: [2] }, { label: "I2-2000FPS", cols: [3] }, { label: "Real blur", cols: [4] }], "Benchmark");
 
@@ -714,7 +714,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
       function drawC(i) {
         var c = C.commands[i], top = $("#ct-top"), bot = $("#ct-bot");
         top.innerHTML = ""; bot.innerHTML = "";
-        top.appendChild(fig({ img: C.input, strokes: c.strokes, tag: "Photo + arrows", title: "Input", note: "same arrows for every method" }));
+        top.appendChild(fig({ img: C.input, strokes: c.strokes, tag: "Photo + arrows", title: "Input" }));
         c.panels.forEach(function (p, j) { (j ? bot : top).appendChild(fig({ clip: p.clip, pl: PC, title: p.title, note: "track error " + p.err.toFixed(1) + " px", us: j === 0 })); });
       }
       seg($("#ct-cmd"), C.commands.map(function (c) { return c.label === "Right arrow flipped" ? "Flip one arrow" : "As drawn"; }), 0, drawC, "Arrows"); drawC(0);
@@ -733,8 +733,8 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
         var w = PE[ps.w], c = w.commands[ps.c], g = $("#pp-grid"); g.innerHTML = "";
         g.appendChild(fig({ img: w.input, strokes: c.strokes, tag: "Photo + arrows", title: "Arrows", note: "drawn by " + w.by }));
         g.appendChild(fig({ clip: c.hero, pl: PP, title: "Ours", us: true }));
-        g.appendChild(fig({ clip: w.gt, pl: PP, title: "Real motion", note: "ground truth" }));
-        $("#pp-note").textContent = w.set + " test clip. The flipped arrow is cyan.";
+        g.appendChild(fig({ clip: w.gt, pl: PP, title: "Real motion" }));
+        $("#pp-note").textContent = w.set + " test clip; flipped arrow in cyan.";
       }
       function cmdSeg() { seg($("#pp-cmd"), cmdNames(PE[ps.w]), 0, function (j) { ps.c = j; drawP(); }, "Arrows"); }
       seg($("#pp-win"), PE.map(function (w, i) { return "Photo " + (i + 1); }), 0, function (i) { ps.w = i; ps.c = 0; cmdSeg(); drawP(); }, "Photo");
@@ -744,15 +744,15 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
       var F = M.frames, PF = new Player($("#fr-box"), "the frame counts");
       function drawF(i) {
         var r = F.runs[i], g = $("#fr-grid"); g.innerHTML = "";
-        g.appendChild(fig({ img: F.input, tag: "Photo", title: "Blurred photo", note: "arrow as given to the model" }));
+        g.appendChild(fig({ img: F.input, tag: "Photo + arrow", title: "Blurred photo" }));
         g.appendChild(fig({ clip: r.ours, pl: PF, title: "Ours", note: r.n + " frames", us: true }));
         g.appendChild(fig({ clip: r.gt, pl: PF, title: "Real motion", note: r.n + " frames" }));
       }
       seg($("#fr-n"), F.runs.map(function (r) { return r.n + " frames"; }), 1, drawF, "Frames"); drawF(1);
 
       /* limitations: highest-error windows and windows chosen by list position */
-      var MODES = [["Highest error", M.failures, "The three clips of each test set on which ours (no arrows) has the highest motion error, worst first."],
-                   ["Picked by list position", M.uncurated, "Six clips per test set, evenly spaced in the sorted test list, chosen before any output was looked at."]];
+      var MODES = [["Highest error", M.failures, "Each test set's three clips with our highest motion error (no arrows), worst first."],
+                   ["Picked by list position", M.uncurated, "Six clips per test set, evenly spaced in the test list, picked before seeing any output."]];
       var sets = []; M.failures.forEach(function (f) { if (sets.indexOf(f.set) < 0) sets.push(f.set); });
       var ls = { m: 0, s: 0, w: 0 }, NAMES = { gt: "Real motion", ours: "Ours", arrows: "Ours + arrows", tedla: "Tedla et al." }, PL = new Player($("#lm-box"), "the limitation samples");
       function wins() { return MODES[ls.m][1].filter(function (w) { return w.set === sets[ls.s]; }); }
