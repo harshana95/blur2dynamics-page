@@ -454,6 +454,8 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
         <div class="out" id="tr-out"><div class="spr"></div><span class="badge" id="tr-badge">Prerecorded example</span><span id="tr-wait">Your video appears here</span><div class="prog" id="tr-prog" role="progressbar" aria-label="Generating" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><i></i></div></div>
         <div id="tr-pl"></div>
         <div class="coderow" id="tr-coderow" hidden><label for="tr-code">Access code</label><input id="tr-code" type="password" autocomplete="off" spellcheck="false" placeholder="from your invitation link"><button class="linkbtn" type="button" id="tr-code-forget">Forget</button></div>
+        <div class="ctl" id="tr-model-row" style="margin:14px 0 0" hidden><span class="lab">Model</span><div class="seg" id="tr-model"></div></div>
+        <p class="small" id="tr-model-note" style="margin:6px 0 0" hidden></p>
         <div class="gorow">
           <span class="hint" id="tr-hint" aria-live="polite">Choose or drop a photo, or pick an example below, to enable Generate.</span>
           <button class="btn p" type="button" id="tr-go" disabled aria-describedby="tr-hint">Generate video</button>
@@ -775,8 +777,32 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
     try: function () {
       var EP = DEMO.endpoint || "", NEED = !!(EP && DEMO.code), FW = 1280, FH = 736, MAXA = 4, MINPX = 12;   // NEED: generating needs an access code
       var pad = $("#tr-pad"), img = $("#tr-pad .img"), sv = $("#tr-pad svg"), box = $("#tr-out"), out = $("#tr-out .spr"), go = $("#tr-go");
-      // ex: the example whose photo is in the editor (blob null); rec: the output shows that example's prerecorded video
-      var st = { arrows: [], ex: null, blob: null, url: null, job: null, timer: 0, busy: false, done: false, stale: false, rec: false, t0: 0, phase: "" };
+      // ex: the example whose photo is in the editor (blob null); rec: the output shows that example's prerecorded video;
+      // model: the model Generate uses; vmodel: the model that made the video shown (prerecorded examples: the paper model)
+      var st = { arrows: [], ex: null, blob: null, url: null, job: null, timer: 0, busy: false, done: false, stale: false, rec: false, t0: 0, phase: "",
+                 model: "paper", vmodel: null };
+      /* two models when the server runs both: the paper's system, or the later renderer trained for one sampling step */
+      var MOD = { paper: { name: "paper model", label: "Paper model", secs: 35,
+                           note: "Paper model: the system in the paper, 50 sampling steps, about 35 s." },
+                  fast: { name: "fast model", label: "Fast", secs: 10,
+                          note: "Fast: the paper's later renderer, trained to make the video in one sampling step, about 10 s." } };
+      var HASFAST = false, SUB0 = $("#tr-sub").textContent;
+      try { if (localStorage.getItem("b2d_model") === "fast") st.model = "fast"; } catch (x) { /* storage off */ }
+      function pickModel(m) {
+        st.model = m; try { localStorage.setItem("b2d_model", m); } catch (x) { /* storage off */ }
+        $("#tr-model-note").textContent = MOD[m].note;
+        [].forEach.call($("#tr-model").children, function (b, k) { b.setAttribute("aria-pressed", String((k === 1) === (m === "fast"))); });
+        redraw(); gpu();
+      }
+      function fastIs(avail) {                           // show the switch only while the server has a fast worker
+        if (avail === HASFAST) return;
+        HASFAST = avail; $("#tr-model-row").hidden = $("#tr-model-note").hidden = !avail;
+        $("#tr-sub").textContent = SUB0.replace("about 35 seconds", avail ? "about 35 seconds, or about 10 with the fast model" : "about 35 seconds");
+        if (!avail && st.model === "fast") st.model = "paper";
+        $("#tr-model-note").textContent = MOD[st.model].note;
+        [].forEach.call($("#tr-model").children, function (b, k) { b.setAttribute("aria-pressed", String((k === 1) === (st.model === "fast"))); });
+        hint();
+      }
       function has() { return !!(st.blob || st.ex); }
       function pressCmd(j) { [].forEach.call($("#tr-cmd").children, function (b, k) { b.setAttribute("aria-pressed", String(k === j)); }); }
       var PT = new Player($("#tr-pl"), "the result");
@@ -788,19 +814,23 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
         var line = $("#tr-gpu-line");
         if (!EP) { line.setAttribute("data-s", "off"); $("#tr-gpu").textContent = "Live demo not open to the public yet"; return; }
         fetch(EP + "/status", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (j) {
-          var w = j.worker || {};
+          var ws = j.workers || {};
+          fastIs(!!(ws.fast && ws.fast.state && ws.fast.state !== "off"));
+          var w = (HASFAST && ws[st.model]) || j.worker || {};
           line.setAttribute("data-s", w.state);
-          $("#tr-gpu").textContent = (w.mock ? "Test worker, no model: " : "") +
+          $("#tr-gpu").textContent = (HASFAST ? MOD[st.model].label + ": " : "") + (w.mock ? "Test worker, no model: " : "") +
             ({ ready: "GPU ready", busy: "GPU busy", loading: "Model loading on the GPU", off: "GPU offline" }[w.state] || w.state) +
             (j.waiting ? " · " + j.waiting + " waiting" : "");
         }, function () { line.setAttribute("data-s", "off"); $("#tr-gpu").textContent = "Server not reachable"; });
       }
       function hint() {
         var h = $("#tr-hint"), n = st.arrows.length, rec = st.rec && !st.stale, NOPUB = "The live demo is not open to the public yet, so this page cannot make ";
-        h.classList.toggle("stored", rec);
+        var other = HASFAST && st.done && !st.stale && st.vmodel && st.vmodel !== st.model;   // the video shown is the other model's
+        h.classList.toggle("stored", rec && !other);
         go.disabled = !EP || !has() || st.busy || (NEED && !CODE);
         if (st.busy) return;
-        else if (rec) tell("Prerecorded result for these arrows. " + (!EP ? NOPUB + "a video with new arrows; the buttons under the photo show the recorded ones."
+        else if (other) tell((st.rec ? "This prerecorded video is the " : "This video is from the ") + MOD[st.vmodel].name + ". Press Generate video to make one with the " + MOD[st.model].name + ".");
+        else if (rec) tell("Prerecorded result for these arrows" + (HASFAST ? ", made with the paper model. " : ". ") + (!EP ? NOPUB + "a video with new arrows; the buttons under the photo show the recorded ones."
                            : NEED && !CODE ? "Enter your access code to make a video with your own arrows." : "Draw, flip or remove arrows, then press Generate video to make your own."));
         else if (has() && NEED && !CODE) tell("Enter your access code to generate. The live demo is by invitation for now; the examples below are real outputs of the model.");
         else if (has() && !EP) tell(st.ex ? NOPUB + "a video with new arrows; the buttons under the photo show the recorded ones."
@@ -837,7 +867,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
       }
       function clearOut() {
         out._c = null; out.style.backgroundImage = ""; $("#tr-wait").hidden = false; $("#tr-wait").textContent = "Your video appears here";
-        box.classList.remove("stored"); PT.ui.hidden = true; $("#tr-dl").hidden = true; prog(null); st.rec = false;
+        box.classList.remove("stored"); PT.ui.hidden = true; $("#tr-dl").hidden = true; prog(null); st.rec = false; st.vmodel = null;
       }
       function drop() { clearTimeout(st.timer); st.job = null; st.busy = false; st.phase = ""; }   // stop following a job (it still runs on the GPU)
       function example(i) {
@@ -847,7 +877,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
         function pickC(j) {                               // a recorded set: its arrows (start to end, as the demo draws them) and its video
           var c = h.commands[j];
           st.arrows = c.strokes.map(function (s) { return { pts: [s.pts[0].slice(), s.pts[s.pts.length - 1].slice()], flipped: !!s.flipped }; });
-          st.done = true; st.stale = false; st.rec = true;
+          st.done = true; st.stale = false; st.rec = true; st.vmodel = "paper";
           setClip(out, c.clip, PT); $("#tr-badge").textContent = "Prerecorded example"; $("#tr-wait").hidden = true; box.classList.add("stored");
           PT.ui.hidden = false; $("#tr-dl").hidden = true; redraw();
         }
@@ -899,15 +929,17 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
       function done(id, s) {
         if (st.job !== id) return;
         var base = EP + "/job/" + id + "/", secs = Math.round((Date.now() - st.t0) / 1000);
-        drop(); st.done = true; st.stale = false; prog(null);
+        drop(); st.done = true; st.stale = false; st.vmodel = s.model || "paper"; prog(null);
         setClip(out, { src: base + "result.webp", n: s.sprite.n, cols: s.sprite.cols }, PT);
-        $("#tr-wait").hidden = true; $("#tr-badge").textContent = s.mock ? "Test pattern, not a model output" : "Your video"; box.classList.add("stored");
+        $("#tr-wait").hidden = true; box.classList.add("stored");
+        $("#tr-badge").textContent = s.mock ? "Test pattern, not a model output" : "Your video" + (HASFAST ? " · " + MOD[st.vmodel].name : "");
         PT.ui.hidden = false; PT.t0 = performance.now(); PT.ph = 0; PT.paused = REDUCED; PT.sync();
         setPhoto(base + "input.webp");                     // the image the model received
         var dl = $("#tr-dl"); dl.href = base + "result.mkv"; dl.setAttribute("download", "blur2dynamics_" + id + ".mkv"); dl.hidden = !!s.mock;
         redraw();
-        tell("Done in " + secs + " s: " + s.sprite.n + " frames, " + (s.n_strokes ? s.n_strokes + (s.n_strokes === 1 ? " arrow" : " arrows") : "no arrows") +
-             ". Flip or redraw an arrow and generate again to compare.");
+        tell("Done in " + secs + " s" + (HASFAST ? " with the " + MOD[st.vmodel].name : "") + ": " + s.sprite.n + " frames, " +
+             (s.n_strokes ? s.n_strokes + (s.n_strokes === 1 ? " arrow" : " arrows") : "no arrows") +
+             ". Flip or redraw an arrow" + (HASFAST ? ", or switch the model," : "") + " and generate again to compare.");
         say(s.arrows_dropped_short ? s.arrows_dropped_short + " arrow(s) shorter than 12 px were ignored." : "");
         gpu();
       }
@@ -922,7 +954,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
                : s.position > 1 ? "Waiting in the queue: position " + s.position + "." : "Next in line.");
           } else if (s.state === "running") {
             prog((s.step || 0) / (s.steps || 50));
-            tell("Generating on the GPU (about 35 s).");
+            tell("Generating on the GPU" + (HASFAST ? " with the " + MOD[s.model || "paper"].name : "") + " (about " + MOD[s.model || "paper"].secs + " s).");
           }
           st.timer = setTimeout(function () { poll(id); }, 1000);
         }, function () { if (st.job === id) st.timer = setTimeout(function () { poll(id); }, 3000); });
@@ -930,7 +962,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
       go.onclick = function () {
         if (!EP || !has() || st.busy || (NEED && !CODE)) return;
         var arrows = st.arrows.map(function (b) { return [b.pts[0][0], b.pts[0][1], b.pts[1][0], b.pts[1][1]].map(function (v) { return Math.round(v * 10000) / 10000; }); });
-        var me = "upload-" + Date.now(), blob = st.blob, ex = st.ex;
+        var me = "upload-" + Date.now(), blob = st.blob, ex = st.ex, model = HASFAST ? st.model : "paper";
         drop(); st.job = me; st.busy = true; st.done = false; st.stale = false; st.t0 = Date.now();
         clearOut(); pressCmd(-1); $("#tr-wait").textContent = "Working…"; prog(0); redraw(); say("");
         tell("Uploading the photo…");
@@ -938,7 +970,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
           if (!r.ok) throw new Error("the example photo could not be loaded"); return r.blob(); }))
           .then(function (body) {
             if (st.job !== me) return null;
-            return fetch(EP + "/submit?seed=1&arrows=" + encodeURIComponent(JSON.stringify(arrows)), { method: "POST", body: body, credentials: "same-origin", headers: NEED ? { "X-B2D-Code": CODE } : {} });
+            return fetch(EP + "/submit?seed=1&model=" + model + "&arrows=" + encodeURIComponent(JSON.stringify(arrows)), { method: "POST", body: body, credentials: "same-origin", headers: NEED ? { "X-B2D-Code": CODE } : {} });
           })
           .then(function (r) { return r && r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
           .then(function (res) {
@@ -963,6 +995,8 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
         $("#tr-code-forget").onclick = function () { ci.value = ""; ci.oninput(); };
         $("#tr-fine").textContent = "One photo at a time on one GPU in our lab, by invitation (access code) for now. Your photo is used only for this run and deleted within 24 hours.";
       }
+      seg($("#tr-model"), [MOD.paper.label, MOD.fast.label], st.model === "fast" ? 1 : 0, function (k) { pickModel(k ? "fast" : "paper"); }, "Model");
+      $("#tr-model-note").textContent = MOD[st.model].note;
       redraw(); gpu();
       if (EP) setInterval(function () { if (pad.offsetParent && !st.busy) gpu(); }, 15000);
       if (Q.has("ex")) example(+Q.get("ex"));
