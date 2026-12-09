@@ -118,15 +118,12 @@ h2{font-size:clamp(24px,2.6vw,32px);letter-spacing:-.02em;margin:0 0 8px;line-he
 .dg-box{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
 .dg-us{fill:color-mix(in srgb,var(--acc) 10%,var(--bg));stroke:var(--acc);stroke-width:1.5}
 .dg-cue{fill:color-mix(in srgb,var(--cue) 22%,var(--bg));stroke:#d9a900;stroke-width:1.5}
-.dg-train{fill:none;stroke:var(--mute);stroke-width:1.2;stroke-dasharray:5 5}
-.dg-t{fill:var(--fg);font:700 17px Inter,sans-serif}
-.dg-s{fill:var(--mute);font:500 13px Inter,sans-serif}
+.dg-t{fill:var(--fg);font:700 18px Inter,sans-serif}
+.dg-s{fill:var(--mute);font:500 15px Inter,sans-serif}
+.dg-note{text-align:center;max-width:760px;margin:14px auto 0}
+.dg-vt .dg-s{font-size:16px}
 .dg-l{stroke:var(--mute);stroke-width:2;fill:none}
 .dg-h{fill:var(--mute)}
-.points{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:18px}
-.points div{border:1px solid var(--line);border-radius:18px;padding:20px}
-.points b{display:block;margin-bottom:4px}
-.points span{color:var(--mute);font-size:14px}
 /* tables: the method column stays visible while the numbers scroll */
 .tbl{overflow-x:auto;margin-top:16px;border:1px solid var(--line);border-radius:16px}
 table{border-collapse:collapse;width:100%;font-size:15px;min-width:560px}
@@ -206,6 +203,7 @@ dialog h3{margin:0 0 12px}
 dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 .dlg-act{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
 @media (max-width:1100px){.proof{grid-template-columns:repeat(2,1fr)} .g5{grid-template-columns:repeat(3,1fr)} .thumbs{grid-template-columns:repeat(4,1fr)}}
+@media (max-width:900px){.diagram .dg-hz{display:none} .diagram .dg-vt{display:block}}
 @media (max-width:760px){
   .topnav,.cta-s{display:none}
   .tabbar{display:flex;gap:4px;overflow-x:auto;padding:4px 12px 6px;border-top:1px solid var(--line)}
@@ -222,7 +220,7 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
   .btns .btn.g{border:0;background:none;color:var(--mute);font-size:14px;padding:6px 10px}
   .hero .card-box{margin-top:20px!important}
   .panes{grid-template-columns:1fr;gap:8px} .arrow{transform:rotate(90deg);height:28px}
-  .proof,.steps,.points,.stats,.lim{grid-template-columns:1fr} .chev{transform:rotate(90deg)}
+  .proof,.steps,.stats,.lim{grid-template-columns:1fr} .chev{transform:rotate(90deg)}
   .try{grid-template-columns:minmax(0,1fr)}
   .gorow{flex-direction:column;align-items:stretch;gap:10px}
   .gorow .hint{flex:none}
@@ -243,7 +241,6 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
   th,td{padding:10px 10px}
   thead th{white-space:normal}
   th:first-child,td:first-child{min-width:120px}
-  .diagram .dg-hz{display:none} .diagram .dg-vt{display:block}
   .bar2{flex-direction:column;align-items:stretch}
 }
 </style>
@@ -310,49 +307,37 @@ dialog pre{background:var(--soft);border-radius:12px;padding:14px;font-size:13px
   </section>
 
   <div class="diagram">
-    <svg class="dg-hz" viewBox="0 0 1100 300" role="img" aria-label="The blurred photo and optional arrows go into the motion reader, which outputs motion features; the video renderer turns the photo and the features into a sharp video. In training, the motion reader learns to match features taken from the real sharp video.">
-      <rect class="dg-box" x="10" y="96" width="170" height="74" rx="12"/><text class="dg-t" x="95" y="128" text-anchor="middle">Blurred photo</text><text class="dg-s" x="95" y="150" text-anchor="middle">one image</text>
-      <rect class="dg-cue" x="240" y="214" width="190" height="56" rx="12"/><text class="dg-t" x="335" y="240" text-anchor="middle">Your arrows</text><text class="dg-s" x="335" y="259" text-anchor="middle">optional</text>
-      <path class="dg-l" d="M180 133 H232"/><path class="dg-h" d="M240 133 l-11 -6 v12z"/>
-      <path class="dg-l" d="M335 214 V180"/><path class="dg-h" d="M335 171 l-6 11 h12z"/>
-      <rect class="dg-us" x="240" y="96" width="190" height="74" rx="12"/><text class="dg-t" x="335" y="128" text-anchor="middle">Motion reader</text><text class="dg-s" x="335" y="150" text-anchor="middle">V-JEPA + LoRA</text>
-      <path class="dg-l" d="M430 133 H482"/><path class="dg-h" d="M490 133 l-11 -6 v12z"/>
-      <rect class="dg-us" x="490" y="96" width="180" height="74" rx="37"/><text class="dg-t" x="580" y="128" text-anchor="middle">Motion features</text><text class="dg-s" x="580" y="150" text-anchor="middle">what moved, and how</text>
-      <path class="dg-l" d="M670 133 H722"/><path class="dg-h" d="M730 133 l-11 -6 v12z"/>
-      <rect class="dg-us" x="730" y="96" width="170" height="74" rx="12"/><text class="dg-t" x="815" y="128" text-anchor="middle">Video renderer</text><text class="dg-s" x="815" y="150" text-anchor="middle">Wan 2.2 + LoRA</text>
-      <path class="dg-l" d="M900 133 H952"/><path class="dg-h" d="M960 133 l-11 -6 v12z"/>
-      <rect class="dg-box" x="960" y="96" width="130" height="74" rx="12"/><text class="dg-t" x="1025" y="128" text-anchor="middle">Sharp video</text><text class="dg-s" x="1025" y="150" text-anchor="middle">9 frames</text>
-      <path class="dg-l" d="M95 170 V196 H815 V180"/><path class="dg-h" d="M815 171 l-6 11 h12z"/>
-      <text class="dg-s" x="620" y="190" text-anchor="middle">the photo also goes to the renderer</text>
-      <rect class="dg-train" x="240" y="14" width="430" height="58" rx="12"/>
-      <text class="dg-s" x="455" y="38" text-anchor="middle" style="font-weight:700;fill:var(--fg)">Training only</text>
-      <text class="dg-s" x="455" y="58" text-anchor="middle">learns to match the features of the real sharp video</text>
+    <svg class="dg-hz" viewBox="0 0 1036 156" role="img" aria-label="The blurred photo goes into the motion reader, which can also take your arrows, and comes out as motion features; the video renderer turns the photo and the features into a sharp video.">
+      <rect class="dg-cue" x="194" y="4" width="210" height="38" rx="12"/><text x="299" y="29" text-anchor="middle"><tspan class="dg-t" style="font-size:16px">Your arrows</tspan><tspan class="dg-s" dx="7">optional</tspan></text>
+      <path class="dg-l" d="M299 42 V47"/><path class="dg-h" d="M299 58 l-6 -11 h12z"/>
+      <rect class="dg-box" x="2" y="58" width="166" height="64" rx="12"/><text class="dg-t" x="85" y="96" text-anchor="middle">Blurred photo</text>
+      <path class="dg-l" d="M168 90 H203"/><path class="dg-h" d="M214 90 l-11 -6 v12z"/>
+      <rect class="dg-us" x="214" y="58" width="170" height="64" rx="12"/><text class="dg-t" x="299" y="86" text-anchor="middle">Motion reader</text><text class="dg-s" x="299" y="108" text-anchor="middle">V-JEPA</text>
+      <path class="dg-l" d="M384 90 H419"/><path class="dg-h" d="M430 90 l-11 -6 v12z"/>
+      <rect class="dg-us" x="430" y="58" width="190" height="64" rx="32"/><text class="dg-t" x="525" y="96" text-anchor="middle">Motion features</text>
+      <path class="dg-l" d="M620 90 H655"/><path class="dg-h" d="M666 90 l-11 -6 v12z"/>
+      <rect class="dg-us" x="666" y="58" width="178" height="64" rx="12"/><text class="dg-t" x="755" y="86" text-anchor="middle">Video renderer</text><text class="dg-s" x="755" y="108" text-anchor="middle">Wan 2.2</text>
+      <path class="dg-l" d="M844 90 H879"/><path class="dg-h" d="M890 90 l-11 -6 v12z"/>
+      <rect class="dg-box" x="890" y="58" width="144" height="64" rx="12"/><text class="dg-t" x="962" y="96" text-anchor="middle">Sharp video</text>
+      <path class="dg-l" d="M85 122 V150 H755 V133"/><path class="dg-h" d="M755 122 l-6 11 h12z"/>
     </svg>
-    <!-- the same diagram as a vertical sequence for phones -->
-    <svg class="dg-vt" viewBox="0 0 360 660" role="img" aria-label="Top to bottom: blurred photo, motion reader (with optional arrows), motion features, video renderer (which also gets the photo), sharp video. In training, the motion reader learns to match features of the real sharp video.">
-      <rect class="dg-box" x="70" y="10" width="220" height="64" rx="12"/><text class="dg-t" x="180" y="38" text-anchor="middle">Blurred photo</text><text class="dg-s" x="180" y="59" text-anchor="middle">one image</text>
-      <path class="dg-l" d="M180 74 V112"/><path class="dg-h" d="M180 120 l-6 -11 h12z"/>
-      <rect class="dg-us" x="70" y="120" width="220" height="64" rx="12"/><text class="dg-t" x="180" y="148" text-anchor="middle">Motion reader</text><text class="dg-s" x="180" y="169" text-anchor="middle">V-JEPA + LoRA</text>
-      <rect class="dg-cue" x="214" y="200" width="130" height="52" rx="12"/><text class="dg-t" x="279" y="223" text-anchor="middle" style="font-size:15px">Your arrows</text><text class="dg-s" x="279" y="241" text-anchor="middle">optional</text>
-      <path class="dg-l" d="M279 200 V194"/><path class="dg-h" d="M279 184 l-6 11 h12z"/>
-      <path class="dg-l" d="M180 184 V262"/><path class="dg-h" d="M180 270 l-6 -11 h12z"/>
-      <rect class="dg-us" x="70" y="270" width="220" height="64" rx="32"/><text class="dg-t" x="180" y="298" text-anchor="middle">Motion features</text><text class="dg-s" x="180" y="319" text-anchor="middle">what moved, and how</text>
-      <path class="dg-l" d="M180 334 V372"/><path class="dg-h" d="M180 380 l-6 -11 h12z"/>
-      <rect class="dg-us" x="70" y="380" width="220" height="64" rx="12"/><text class="dg-t" x="180" y="408" text-anchor="middle">Video renderer</text><text class="dg-s" x="180" y="429" text-anchor="middle">Wan 2.2 + LoRA</text>
-      <path class="dg-l" d="M70 42 H30 V412 H62"/><path class="dg-h" d="M70 412 l-11 -6 v12z"/>
-      <text class="dg-s" x="22" y="230" text-anchor="middle" transform="rotate(-90 22 230)">the photo also goes to the renderer</text>
-      <path class="dg-l" d="M180 444 V482"/><path class="dg-h" d="M180 490 l-6 -11 h12z"/>
-      <rect class="dg-box" x="70" y="490" width="220" height="64" rx="12"/><text class="dg-t" x="180" y="518" text-anchor="middle">Sharp video</text><text class="dg-s" x="180" y="539" text-anchor="middle">9 frames</text>
-      <rect class="dg-train" x="20" y="580" width="320" height="64" rx="12"/>
-      <text class="dg-s" x="180" y="606" text-anchor="middle" style="font-weight:700;fill:var(--fg)">Training only</text>
-      <text class="dg-s" x="180" y="626" text-anchor="middle">learns from the real video's features</text>
+    <!-- the same diagram as a vertical sequence for narrow screens -->
+    <svg class="dg-vt" viewBox="0 0 360 384" role="img" aria-label="Top to bottom: blurred photo, motion reader (which can also take your arrows), motion features, video renderer (which also gets the photo), sharp video.">
+      <rect class="dg-box" x="34" y="6" width="190" height="52" rx="12"/><text class="dg-t" x="129" y="38" text-anchor="middle">Blurred photo</text>
+      <path class="dg-l" d="M129 58 V73"/><path class="dg-h" d="M129 84 l-6 -11 h12z"/>
+      <rect class="dg-us" x="34" y="84" width="190" height="56" rx="12"/><text class="dg-t" x="129" y="107" text-anchor="middle">Motion reader</text><text class="dg-s" x="129" y="129" text-anchor="middle">V-JEPA</text>
+      <rect class="dg-cue" x="238" y="86" width="118" height="52" rx="12"/><text class="dg-t" x="297" y="108" text-anchor="middle" style="font-size:16px">Your arrows</text><text class="dg-s" x="297" y="128" text-anchor="middle">optional</text>
+      <path class="dg-l" d="M238 112 H235"/><path class="dg-h" d="M224 112 l11 -6 v12z"/>
+      <path class="dg-l" d="M129 140 V155"/><path class="dg-h" d="M129 166 l-6 -11 h12z"/>
+      <rect class="dg-us" x="34" y="166" width="190" height="52" rx="26"/><text class="dg-t" x="129" y="198" text-anchor="middle">Motion features</text>
+      <path class="dg-l" d="M129 218 V233"/><path class="dg-h" d="M129 244 l-6 -11 h12z"/>
+      <rect class="dg-us" x="34" y="244" width="190" height="56" rx="12"/><text class="dg-t" x="129" y="267" text-anchor="middle">Video renderer</text><text class="dg-s" x="129" y="289" text-anchor="middle">Wan 2.2</text>
+      <path class="dg-l" d="M129 300 V315"/><path class="dg-h" d="M129 326 l-6 -11 h12z"/>
+      <rect class="dg-box" x="34" y="326" width="190" height="52" rx="12"/><text class="dg-t" x="129" y="358" text-anchor="middle">Sharp video</text>
+      <path class="dg-l" d="M34 32 H16 V272 H23"/><path class="dg-h" d="M34 272 l-11 -6 v12z"/>
     </svg>
   </div>
-  <div class="points">
-    <div><b>Learns from sharp videos</b><span>The motion reader is trained to predict what a video encoder sees in the real video, from the blur alone.</span></div>
-    <div><b>Arrows set the direction</b><span>An arrow picks which way an object moved. The blur already fixes the path and the distance.</span></div>
-    <div><b>The video follows the features</b><span>Change the features and the motion changes with them.</span></div>
-  </div>
+  <p class="fine dg-note">In training, the motion reader learns to predict, from the blur alone, what a video encoder sees in the real sharp video. The blur fixes each object's path and distance; an arrow only picks the direction.</p>
 
   <section class="sec">
     <h2>A blur shows the path, not the direction</h2>
